@@ -122,3 +122,16 @@ input[type=text], input[type=date] { width: 100%; padding: 11px 13px; border: 1p
   .cell { height: 78px; padding: 3px 1px; } .cell .mini { height: 38px; width: 42px; } .cell em { font-size: 10px; left: 0; right: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+/* the front page: everything above the outfit is one slim line each, and the outfit gets the rest of the screen */
+.slimtop { min-height: 40px; margin-bottom: 2px; gap: 16px; } .slimtop h1 { font-size: 23px; line-height: 1.15; white-space: nowrap; } .slimtop h1 br { display: none; } .slimtop h1 i { margin-left: .22em; }
+.glance { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; line-height: 1.3; } .glance b { font: 700 26px/1 var(--serif); } .glance small { display: block; font-size: 13px; }
+.slimtop ~ .tabs { margin-bottom: 4px; } .slimtop ~ .tabs .chip, .slimtop ~ .tabs .link { padding: 8px 0; min-height: 40px; }
+/* words on the left, the outfit on the right: the left edge of the owner's iPad screen is dark */
+.front { margin-top: 12px; flex-direction: row-reverse; } .front .stage { width: 66%; padding: 0 0 0 26px; } .front .flat { height: calc(100vh - 176px - env(safe-area-inset-top)); min-height: 440px; } .front .acts { margin: 14px 0 6px; }
+@media (max-width: 999px) { .front .flat { height: calc(100vh - 236px - env(safe-area-inset-top)); } }
+@media (min-width: 621px) { .front .info .link { padding-left: 0; } .front .seg { gap: 16px; } .front .info > .row:first-child { gap: 0 16px; } .front .acts .btn { width: 100%; } .front .key small { display: block; margin: 0; } .front .key button { padding: 7px 0; } }
+@media (max-width: 620px) {
+  .front .stage { width: 100%; padding: 0; margin: 0; } .front .info { padding-top: 6px; } .front .flat { height: calc(100vh - 305px - env(safe-area-inset-top)); min-height: 400px; }
+  .slimtop h1 { font-size: 19px; } .glance { gap: 8px; font-size: 13px; } .glance small { display: none; } .glance b { font-size: 23px; }
+}

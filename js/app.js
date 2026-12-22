@@ -84,27 +84,44 @@
     }).join('') + '</ol>';
   }
   // The outfit laid out side by side on paper. Positions are percentages: left, top, width, height. Nothing overlaps.
-  function flat(items, numbers) {
+  // Two columns for a tall space: coat and layer on the left, top and bottom on the right, small things wherever there is room.
+  function tallPos(by) {
+    var side = ['extra', 'bag', 'shoes'].filter(function (k) { return by[k]; }), n = side.length, two = by.coat && by.layer, one = by.coat || by.layer, p, rows;
+    p = { top: [50, 2, 48, two ? 29 : 34], bottom: [50, two ? 32 : 37, 48, two ? 46 : 61], dress: [50, 2, 48, two ? 76 : 94], coat: [1, 2, 48, two ? 36 : 38], layer: two ? [1, 40, 48, 36] : [1, 2, 48, 38] };
+    if (two) { rows = n === 1 ? [[30, 40]] : n === 2 ? [[8, 38], [54, 38]] : [[1, 30], [35, 30], [69, 30]]; side.forEach(function (k, i) { p[k] = [rows[i][0], 80, rows[i][1], 18]; }); }
+    else { rows = one ? [[[52, 36]], [[43, 26], [71, 27]], [[42, 17], [61, 18], [81, 17]]][n - 1] : [[[34, 40]], [[10, 36], [54, 38]], [[4, 28], [36, 28], [68, 28]]][n - 1]; side.forEach(function (k, i) { p[k] = [4, rows[i][0], 42, rows[i][1]]; }); }
+    return p;
+  }
+  function flat(items, numbers, tall) {
     var by = {}; items.forEach(function (i, n) { by[i.cat] = { i: i, n: n + 1 }; });
     var pos = by.coat || by.layer ? { top: [38, 4, 34, 33], bottom: [38, 40, 34, 56], dress: [37, 4, 36, 86], coat: [3, 4, 34, by.layer ? 50 : 64], layer: by.coat ? [3, 58, 34, 37] : [3, 4, 34, 46], extra: [74, 5, 23, 20], bag: [74, 31, 23, 27], shoes: [74, 66, 23, 27] }
       : { top: [6, 3, 50, 37], bottom: [8, 42, 46, 56], dress: [6, 4, 50, 88], extra: [65, 6, 28, 22], bag: [64, 34, 30, 28], shoes: [64, 68, 30, 26] };
+    // Shoes, bag and accessory share the right side. The fewer there are, the bigger they get.
+    if (tall) pos = tallPos(by);
+    var side = tall ? [] : ['extra', 'bag', 'shoes'].filter(function (k) { return by[k]; }), rows = side.length === 1 ? [[48, 44]] : side.length === 2 ? [[8, 38], [54, 40]] : null;
+    if (rows) side.forEach(function (k, n) { pos[k] = [pos[k][0], rows[n][0], pos[k][2] + 1, rows[n][1]]; });
     return '<span class="flat">' + ['coat', 'layer', 'bottom', 'dress', 'top', 'shoes', 'bag', 'extra'].map(function (k) {
       var q = pos[k]; return by[k] ? '<span style="left:' + q[0] + '%;top:' + q[1] + '%;width:' + q[2] + '%;height:' + q[3] + '%">' + (numbers ? '<em>' + by[k].n + '.</em>' : '') + pic(by[k].i) + '</span>' : '';
     }).join('') + '</span>';
   }
-  function stage(items) { return '<div class="stage">' + flat(items, true) + '</div>'; }
+  function stage(items, tall) { return '<div class="stage">' + flat(items, true, tall) + '</div>'; }
   function dayEntries(k) { return S.days.filter(function (d) { return d.date === k; }); }
   function live(l) { return l.items.map(byId).filter(Boolean); }
   function wearLabel() { return S.date > today0() ? 'Plan for ' + dayName(S.date) : S.date === today0() ? 'Wear this' : 'I wore this'; }
+  // The weather in one line. Tap it to change the place or set it by hand.
+  function glance(c) {
+    return '<button type="button" class="glance" data-act="tab" data-arg="settings" aria-label="Weather, tap to change"><b>' + deg(c.temp) + '</b><span>' + esc(c.words) + (c.manual ? ', set by hand' : ', feels ' + deg(c.feels)) +
+      (c.manual ? '' : '<small>' + deg(c.lo) + ' to ' + deg(c.hi) + ', ' + Math.round(c.chance) + '% rain' + (c.stale || S.wxErr ? ', not updated' : '') + '</small>') + '</span></button>';
+  }
   function today() {
-    var c = context(), t = today0(), h = '<header class="top">' + head('What to wear', S.date === today0() ? 'today' : S.date === Track.add(today0(), 1) ? 'tomorrow' : dayName(S.date, true).split(',')[0]) + '</header><div class="chips tabs" data-tabs="days">', r, o, must, i, k, plan;
+    var c = context(), t = today0(), h = '<header class="top slimtop">' + head('What to wear', S.date === today0() ? 'today' : S.date === Track.add(today0(), 1) ? 'tomorrow' : dayName(S.date, true).split(',')[0]) + (c ? glance(c) : '') + '</header><div class="chips tabs" data-tabs="days">', r, o, must, i, k, plan;
     for (i = 0; i < 7; i++) { k = Track.add(t, i); h += chip('date', k, dayName(k), S.date === k); }
     if (S.date > Track.add(t, 6)) h += chip('date', S.date, dayName(S.date), true);
-    h += '</div>' + weatherBox(c);
+    h += '</div>' + (c ? '' : weatherBox(c));
     plan = dayEntries(S.date).filter(function (d) { return !d.done; })[0];
     if (plan && live(plan).length) h += '<section class="panel plan"><div class="thumb">' + flat(live(plan)) + '</div><div><h2>Planned for ' + dayName(S.date) + '</h2><p>' + live(plan).map(function (x) { return esc(title(x)); }).join(', ') + '</p><div class="row">' + (S.date <= t ? btn('did', 'I wore this', 'btn', plan.id) : '') + btn('undo', 'Remove', 'btn ghost', plan.id) + '</div></div></section>';
     if (!S.items.length) return h + '<section class="empty"><h2>Start with your clothes</h2><p>Add a top, a bottom and a pair of shoes, and the first outfit appears here.</p>' + btn('add', 'Add a piece') + '</section>';
-    h += '<div class="chips tabs' + (S.moreStyles ? ' all' : '') + '" data-tabs="styles">' + [Engine.AUTO].concat(Engine.STYLES).filter(function (s, i) { return S.moreStyles || i < 6 || s.id === S.set.style; }).map(function (s) { return chip('style', s.id, s.name, s.id === S.set.style); }).join('') + btn('more-styles', S.moreStyles ? 'Fewer styles' : 'All ' + Engine.STYLES.length + ' styles', 'link') + '</div><p class="soft blurb">' + esc(Engine.style(S.set.style).blurb) + '</p>';
+    h += '<div class="chips tabs' + (S.moreStyles ? ' all' : '') + '" data-tabs="styles">' + [Engine.AUTO].concat(Engine.STYLES).filter(function (s, i) { return S.moreStyles || i < 6 || s.id === S.set.style; }).map(function (s) { return chip('style', s.id, s.name, s.id === S.set.style); }).join('') + btn('more-styles', S.moreStyles ? 'Fewer styles' : 'All ' + Engine.STYLES.length + ' styles', 'link') + '</div>';
     if (!c) return h;
     if (!S.result) make(c);
     r = S.result; must = S.must && byId(S.must);
@@ -112,8 +129,9 @@
     r.missing.forEach(function (m) { h += '<p class="note">' + esc(m) + '</p>'; });
     if (!r.outfits.length) return h + '<section class="empty"><h2>No outfit to show</h2><p>You need a top and a bottom, or a dress, that are clean and that you have not turned down.</p>' + btn('add', 'Add a piece') + (S.set.nope.length ? btn('nope-clear', 'Bring back turned-down outfits', 'btn ghost') : '') + '</section>';
     o = r.outfits[Math.min(S.pick, r.outfits.length - 1)];
-    return h + '<section class="look">' + stage(o.items) + '<div class="info"><div class="row"><div class="seg">' + r.outfits.map(function (x, i) { return chip('pick', i, 'Look ' + (i + 1), i === S.pick); }).join('') + '</div>' + btn('shuffle', 'New ideas', 'link') + '</div>' +
-      tiles(o.items) + '<p class="why">' + (S.set.style === 'auto' ? '<b>' + esc(o.reasons.style) + '.</b> ' : '') + o.reasons.text.map(esc).join(' ') + '</p><div class="row">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + btn('nope', 'Not for me', 'link') + '</div></div></section>';
+    return h + '<section class="look front">' + stage(o.items, true) + '<div class="info"><div class="row"><div class="seg">' + r.outfits.map(function (x, i) { return chip('pick', i, 'Look ' + (i + 1), i === S.pick); }).join('') + '</div>' + btn('shuffle', 'New ideas', 'link') + '</div>' +
+      '<div class="row acts">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + btn('nope', 'Not for me', 'link') + '</div>' +
+      tiles(o.items) + '<p class="why">' + (S.set.style === 'auto' ? '<b>' + esc(o.reasons.style) + '.</b> ' : '') + o.reasons.text.map(esc).join(' ') + '</p></div></section>';
   }
 
   // ---------- dressing room ----------
