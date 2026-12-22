@@ -141,7 +141,7 @@ var Sync = (function () {
     if (out.length && st && st.key) soon(); return out;
   }
   function start(rows, h) {
-    hooks = h; rows.forEach(function (r) { if (r.k === 'sync') st = r.v; else if (r.k.charAt(0) === '~') dirty[r.k.slice(1)] = r.v; });
+    hooks = h; rows.forEach(function (r) { if (r.k === 'sync') st = r.v; else if (r.k.charAt(0) === '~') dirty[r.k.slice(1)] = Math.max(r.v, dirty[r.k.slice(1)] || 0); }); // something may have changed while the app was opening
     st = st || { key: '', base: {}, head: '', at: 0 }; var ver = 't' + Engine.TYPES.length + 'c' + Engine.COLORS.length;
     // An older app version may have dropped details it did not know, so a new one fetches every piece once more. Changes waiting here stay.
     if (st.ver !== ver) { st.ver = ver; st.head = ''; Object.keys(st.base).forEach(function (k) { if (k.indexOf('item:') === 0 && !dirty[k]) st.base[k] = 'old'; }); }
