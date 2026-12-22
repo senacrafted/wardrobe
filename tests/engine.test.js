@@ -1,5 +1,5 @@
 /* Run with macOS's built-in JavaScript engine, see README. */
-load('site/js/engine.js'); load('site/js/samples.js');
+load('site/js/engine.js'); load('site/js/track.js'); load('site/js/products.js'); load('site/js/backup.js'); load('tests/samples.js');
 var fails = 0, runs = 0;
 function ok(c, m) { runs++; if (!c) { fails++; print('FAIL ' + m); } }
 function cx(f, o) { var c = { feels: f, lo: f - 3, hi: f + 3, rain: false, snow: false }; for (var k in o || {}) c[k] = o[k]; return c; }
@@ -38,6 +38,20 @@ Engine.suggest(laundry, cx(14), 'cleangirl', { seed: 2 }).outfits.forEach(functi
 ok(Engine.suggest([], cx(14), 'minimal').missing.length === 3, 'empty wardrobe explains itself');
 ok(Engine.suggest([Samples[0]], cx(14), 'minimal').outfits.length === 0, 'one top is not an outfit');
 ok(Engine.colorScore([{ color: 'red' }, { color: 'green' }, { color: 'hotpink' }]).score < Engine.colorScore([{ color: 'red' }, { color: 'black' }]).score, 'clash scores lower');
+// thumbs-down, bonus, wash and statistics
+var a0 = Engine.suggest(Samples, cx(14), 'minimal', { seed: 4 }).outfits[0], bad = Engine.mixKey(a0.items);
+Engine.suggest(Samples, cx(14), 'minimal', { seed: 4, avoid: [bad] }).outfits.forEach(function (o) { ok(Engine.mixKey(o.items) !== bad, 'disliked mix stays away'); });
+var it = { id: 'j', cat: 'bottom', type: 'jeans', color: 'denim', after: 2, price: 90, brand: 'X' };
+Track.worn(it, '2026-12-20'); ok(!it.wash && it.worn === 1, 'one wear is clean'); Track.worn(it, '2026-12-22'); ok(it.wash && it.since === 2, 'second wear needs washing');
+Track.worn(it, '2026-12-22', true, [{ date: '2026-12-20', items: ['j'], done: true }]); ok(!it.wash && it.worn === 1 && Track.key(new Date(it.lastWorn)) === '2026-12-20', 'undo restores');
+var st = Track.stats([it, { id: 'k', cat: 'top', type: 'tee', color: 'white', price: 10 }], [{ date: '2026-12-20', items: ['j'], done: true }, { date: '2026-12-29', items: ['j'], done: false }], '2026-12-22');
+ok(st.value === 100 && st.outfits === 1 && st.perWear.length === 1 && st.perWear[0].cost === 90 && st.never.length === 1, 'stats add up');
+ok(Track.add('2026-12-31', 1) === '2027-01-01' && Track.add('2028-02-28', 1) === '2028-02-29', 'date steps'); ok(Track.month(2026, 11).length === 35 && Track.month(2026, 11)[2] === '2026-12-01', 'month grid'); ok(!Track.isKey('2026-02-30'), 'bad date');
+[['Unisex Crew Neck T-Shirt | UNIQLO US', 'tee'], ['Oversized Wool Blazer', 'blazer'], ['Straight High Jeans', 'jeans'], ['Oxford Dress Shirt', 'shirt'], ['Ribbed Knit Dress', 'knitdress'], ['Cashmere Sweater', 'jumper'], ['Knee High Leather Boots', 'tallboots'], ['Pleated Midi Skirt', 'midiskirt'], ['Trench Coat', 'trench'], ['Gift card', null]].forEach(function (q) { ok(Products.guess(q[0]).type === q[1], q[0] + ' -> ' + Products.guess(q[0]).type); });
+ok(Products.tidy('Unisex Crew Neck T-Shirt | UNIQLO US', 'UNIQLO') === 'Unisex Crew Neck T-Shirt', 'title tidy'); ok(Products.link('see https://a.com/x?y=1 ok') === 'https://a.com/x?y=1', 'finds link');
+var rt = Backup.parse(Backup.wrap([it], { looks: [], days: [{ id: 'd1', date: '2026-12-20', items: ['j'], done: true }], trips: [{ id: 't1', name: 'Paris', days: [{ date: '2027-01-02', items: ['j'] }], packed: { j: true } }] }));
+ok(rt.items[0].price === 90 && rt.items[0].after === 2 && rt.days.length === 1 && rt.trips[0].packed.j, 'backup keeps tracking'); ok(Backup.parse('{"app":"wardrobe","items":[{"id":"a","type":"tee","link":"javascript:x"}]}').items[0].link === '', 'unsafe link dropped');
+[['1.234,50', 1234.5], ['1,234.50', 1234.5], ['1,234', 1234], ['$45', 45], ['19,9', 19.9], ['0.99', 0.99], ['', 0], [45.5, 45.5]].forEach(function (q) { ok(Track.price(q[0]) === q[1], 'price ' + q[0] + ' -> ' + Track.price(q[0])); });
 var big = []; for (var i = 0; i < 12; i++) Samples.forEach(function (s) { var c = JSON.parse(JSON.stringify(s)); c.id += '-' + i; big.push(c); });
 var t0 = Date.now(); Engine.suggest(big, cx(12), 'minimal', { seed: 1 }); print(big.length + ' items: ' + (Date.now() - t0) + ' ms on this Mac');
 [[2, {}, 'tailored'], [14, { rain: true }, 'oldmoney'], [27, { sunny: true }, 'cleangirl'], [19, {}, 'minimal']].forEach(function (q) {

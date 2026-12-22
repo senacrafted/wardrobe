@@ -5,10 +5,17 @@ var Backup = (function () {
   var PART = 2200000;
 
   function ascii(s) { return s.replace(/[\u007f-\uffff]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
-  function wrap(items, looks, me) { return ascii(JSON.stringify({ app: 'wardrobe', version: 1, items: items, looks: looks || [], me: me || null })); }
+  // Extra holds everything besides clothes: looks, days, trips, body (your photo).
+  function wrap(items, extra) { return ascii(JSON.stringify({ app: 'wardrobe', version: 2, items: items, looks: extra.looks || [], days: extra.days || [], trips: extra.trips || [], body: extra.body || null })); }
+  // A file is written piece by piece, so a big wardrobe never has to be one huge text.
+  function file(items, extra) {
+    var head = wrap([], extra), cut = head.indexOf('"items":[') + 9, bits = [head.slice(0, cut)];
+    items.forEach(function (it, i) { bits.push((i ? ',' : '') + ascii(JSON.stringify(it))); });
+    bits.push(head.slice(cut)); return new Blob(bits, { type: 'application/json' });
+  }
 
   // Every part is complete by itself, so parts can be restored in any order.
-  function parts(items, looks, me) {
+  function parts(items, extra) {
     var out = [], cur = [], size = 0;
     items.forEach(function (it) {
       var n = (it.photo || '').length + 600;
@@ -16,7 +23,7 @@ var Backup = (function () {
       cur.push(it); size += n;
     });
     if (cur.length || !out.length) out.push(cur);
-    return out.map(function (c, i) { return wrap(c, i ? [] : looks, i ? null : me); });
+    return out.map(function (c, i) { return wrap(c, i ? {} : extra); });
   }
 
   function sum(n, get) { var a = 1, b = 0, i; for (i = 0; i < n; i++) { a = (a + get(i)) % 65521; b = (b + a) % 65521; } return b * 65536 + a; }
@@ -61,7 +68,8 @@ var Backup = (function () {
       color: Engine.color(r.color).id, pattern: Engine.PATTERNS.some(function (p) { return p.id === r.pattern; }) ? r.pattern : 'solid',
       warmth: Math.round(num(r.warmth, 1, 5, t.warmth)), dressy: Math.round(num(r.dressy, 1, 3, t.dressy)), rain: !!r.rain, wash: !!r.wash, fav: !!r.fav, sample: !!r.sample,
       styles: Array.isArray(r.styles) ? r.styles.filter(function (s) { return known.indexOf(s) >= 0; }) : [],
-      photo: img(r.photo), ratio: num(r.ratio, 0.05, 20, 1), cut: !!r.cut, fit: { s: num(r.fit && r.fit.s, 0.5, 2, 1), y: num(r.fit && r.fit.y, -80, 80, 0) },
+      photo: img(r.photo), ratio: num(r.ratio, 0.05, 20, 1), cut: !!r.cut, on: r.on ? { x: num(r.on.x, -50, 150, 50), y: num(r.on.y, -50, 150, 20), h: num(r.on.h, 2, 150, 30) } : null,
+      price: num(r.price, 0, 1e7, 0), bought: Track.isKey(r.bought) ? r.bought : '', link: /^https?:\/\//.test(r.link || '') ? str(r.link, 1000) : '', since: num(r.since, 0, 1e5, 0), after: Math.round(num(r.after, 0, 99, Track.washAfter(t.id))),
       added: num(r.added, 0, 1e14, 0), worn: num(r.worn, 0, 1e6, 0), lastWorn: num(r.lastWorn, 0, 1e14, 0)
     };
   }
@@ -69,15 +77,20 @@ var Backup = (function () {
     if (!l || !id(l.id) || !Array.isArray(l.items)) return null;
     return { id: id(l.id), style: Engine.style(l.style) ? l.style : Engine.STYLES[0].id, items: l.items.map(id).filter(Boolean).slice(0, 10), at: num(l.at, 0, 1e14, 0) };
   }
-  function cleanMe(m) {
-    if (!m || typeof m !== 'object') return null;
-    function pick(list, v, or) { return list.some(function (x) { return x[0] === v; }) ? v : or; }
-    return { skin: Math.round(num(m.skin, 0, Figure.SKIN.length - 1, 1)), hair: Math.round(num(m.hair, 0, Figure.HAIR.length - 1, 1)), cut: pick(Figure.CUTS, m.cut, 'long'), build: pick(Figure.BUILDS, m.build, 'average') };
+  function ids(l) { return Array.isArray(l) ? l.map(id).filter(Boolean).slice(0, 12) : []; }
+  function cleanDay(d) { return d && id(d.id) && Track.isKey(d.date) ? { id: id(d.id), date: d.date, items: ids(d.items), done: !!d.done } : null; }
+  function cleanTrip(t) {
+    if (!t || !id(t.id) || !Array.isArray(t.days)) return null;
+    var packed = {}; Object.keys(t.packed || {}).forEach(function (k) { if (id(k) && t.packed[k]) packed[id(k)] = true; });
+    var days = t.days.filter(function (d) { return d && Track.isKey(d.date); }).slice(0, 21).map(function (d) { return { date: d.date, items: ids(d.items), wx: str(d.wx, 120) }; });
+    return days.length ? { id: id(t.id), name: str(t.name, 60), place: str(t.place, 80), days: days, packed: packed, style: Engine.style(t.style) ? t.style : Engine.STYLES[0].id } : null;
   }
+  function cleanBody(m) { return m && img(m.photo) ? { photo: img(m.photo), ratio: num(m.ratio, 0.05, 20, 0.4), cut: !!m.cut } : null; }
+  function list(l, fn) { return (Array.isArray(l) ? l : []).map(fn).filter(Boolean); }
   function parse(text) {
     var j; try { j = JSON.parse(text); } catch (e) { throw new Error('That file is not a wardrobe backup.'); }
     if (!j || j.app !== 'wardrobe' || !Array.isArray(j.items)) throw new Error('That file is not a wardrobe backup.');
-    return { items: j.items.map(cleanItem).filter(Boolean), looks: (Array.isArray(j.looks) ? j.looks : []).map(cleanLook).filter(Boolean), me: cleanMe(j.me) };
+    return { items: list(j.items, cleanItem), looks: list(j.looks, cleanLook), days: list(j.days, cleanDay), trips: list(j.trips, cleanTrip), body: cleanBody(j.body) };
   }
 
   function read(file, cb) {
@@ -93,5 +106,5 @@ var Backup = (function () {
     };
     if (pic) r.readAsDataURL(file); else r.readAsText(file);
   }
-  return { wrap: wrap, parts: parts, toPicture: toPicture, read: read, parse: parse, cleanMe: cleanMe, cleanItem: cleanItem, cleanLook: cleanLook };
+  return { wrap: wrap, file: file, parts: parts, toPicture: toPicture, read: read, parse: parse };
 })();
