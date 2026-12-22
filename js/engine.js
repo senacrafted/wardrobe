@@ -348,7 +348,7 @@ var Engine = (function () {
     if (!has(style.patterns, item.pattern || 'solid')) s -= 1.5;
     s -= Math.abs((item.dressy || t.dressy || 2) - style.dressy) * 0.8;
     // What the owner says beats what the rules guess.
-    if (item.styles && item.styles.length) s += has(item.styles, style.id) ? 3 : -1.5;
+    if (item.styles && item.styles.length) s += has(item.styles, style.id) ? 3 : t.cat === 'coat' ? -1.5 : -3; // the weather decides about coats
     return s;
   }
 
@@ -379,7 +379,7 @@ var Engine = (function () {
   function legScore(warmth, feels) {
     var d = warmth - legTarget(feels);
     // Bare legs in real cold, or heavy legs in real heat, are wrong in every style.
-    return -(d < 0 ? 1.8 : 1.3) * Math.abs(d) - (feels < 10 && warmth < 2 ? 7 : 0) - (feels >= 26 && warmth >= 3 ? 3 : 0);
+    return -(d < 0 ? 1.8 : 1.3) * Math.abs(d) - (feels < 10 && warmth < 2 ? 16 : 0) - (feels >= 26 && warmth >= 3 ? 3 : 0);
   }
 
   function shoeScore(shoe, ctx) {
@@ -412,7 +412,7 @@ var Engine = (function () {
     DAINTY = words('heels kittenheels heeledsandals flats'), CHUNKY = words('platforms combatboots snowboots hikingboots'), SPORTY = words('hightops runners slides platforms'),
     SMARTLEG = words('trousers widepants linentrousers dressshorts pencilskirt midiskirt'), SHORT = words('bomber denimjacket leatherjacket suedejacket trackjacket puffer windbreaker puffervest');
   function light(p) { return p.hex ? hexLab(p.hex)[0] : hexLab(color(p.color).hex)[0]; }
-  function isDenim(p) { return /jeans|denim/.test(p.type) && p.color === 'denim'; }
+  function isDenim(p) { return p.color === 'denim'; }
   function shapeScore(o, ctx) {
     var s = 0, b = o.bottom, t = o.top, sh = o.shoes, l = o.layer, c = o.coat, jean = b || o.dress, list;
     if (b && t) {
@@ -428,6 +428,7 @@ var Engine = (function () {
       if (/vest|waistcoat/.test(l.type)) s += /shirt|longsleeve|turtleneck|tee|blouse/.test(t.type) ? 0.8 : -1;
       if (/overshirt|denimjacket/.test(l.type) && t.type === 'shirt') s -= 1.5;
     }
+    if (l && l.warmth >= 4 && sh && has(OPEN, sh.type)) s -= 3;
     if (l && c) {
       if (/blazer|kimono|tunic/.test(l.type) && has(SHORT, c.type)) s -= 8; // the blazer hangs out below
       if (/denimjacket|leatherjacket|overshirt|bomber|trackjacket|fleece/.test(l.type) && has(SHORT, c.type)) s -= 4;
@@ -509,13 +510,13 @@ var Engine = (function () {
     s = s / list.length * 2; // average, so extra layers are not rewarded for existing
     d = upperWarmth(o) - warmthTarget(ctx.feels);
     if (Math.abs(d) > 0.7) s -= (Math.abs(d) - 0.7) * (d < 0 ? 1.5 : 1.7);
-    if (ctx.feels > 22) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 8;
+    if (ctx.feels > 22) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 14;
     if (ctx.feels > 21 && o.layer && o.layer.warmth >= 4) s -= 5;
     s += legScore(o.dress ? o.dress.warmth : o.bottom.warmth, ctx.feels);
     if (ctx.rain || ctx.snow) s += o.coat ? (o.coat.rain ? 3.5 : -1) : -1.5;
     if (o.coat && o.coat.type === 'raincoat' && !ctx.rain && !ctx.snow) s -= 2;
     // A coat outdoors and one layer indoors beats two heavy layers with no coat.
-    if (ctx.feels < 9 && !o.coat) s -= 3;
+    if (ctx.feels < 9 && !o.coat) s -= 6;
     if (ctx.feels > 21 && o.coat && !ctx.rain && !ctx.snow) s -= 5;
     c = colorScore(list);
     s += c.score * 1.3;
@@ -552,6 +553,10 @@ var Engine = (function () {
       by[p.cat].push(p);
       if (raw.id === opts.mustId) must = p;
     });
+    // A look for an occasion is made from pieces that belong to it. Others only step in when the weather or an empty shelf asks for it.
+    function fits(p) { return p === must || !(p.raw.styles && p.raw.styles.length) || has(p.raw.styles, style.id); }
+    ['layer', 'bag', 'extra'].forEach(function (k) { if (by[k].some(fits)) by[k] = by[k].filter(fits); });
+    if (!ctx.rain && !ctx.snow && by.coat.some(function (p) { return fits(p) && (ctx.feels >= 9 || p.warmth >= 4); })) by.coat = by.coat.filter(fits);
     if (must) {
       by[must.cat] = [must];
       if (must.cat === 'dress') { by.top = []; by.bottom = []; }
@@ -563,7 +568,7 @@ var Engine = (function () {
       var list = pieces(o), s = 0;
       list.forEach(function (p) { s += p._s; });
       s = s / list.length * 2 + colorScore(list).score + legScore((o.dress || o.bottom).warmth, ctx.feels) + shapeScore(o, ctx);
-      if (hot(ctx)) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 1.8;
+      if (hot(ctx)) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 14;
       if (must && misfit(must, o.dress || o.bottom)) s -= 30; // building around these shoes: start from clothes that suit them
       bases.push({ o: o, score: s });
     }
@@ -603,13 +608,13 @@ var Engine = (function () {
         var s = scoreCore(o, ctx, style) + (sh ? shoeScore(sh, ctx) - (misfit(sh, legs) ? 12 : 0) : by.shoes.length ? -12 : 0);
         if (!top || s > top.score) top = { o: o, score: s };
       });
-      top.bad = colorScore(pieces(top.o)).bad; top.odd = misfit(top.o.shoes, legs) || !top.o.shoes && by.shoes.length > 0; full.push(top);
+      top.off = pieces(top.o).filter(function (p) { return p.cat !== 'coat' && !fits(p); }).length; top.bad = colorScore(pieces(top.o)).bad; top.odd = misfit(top.o.shoes, legs) || !top.o.shoes && by.shoes.length > 0; full.push(top);
     });
 
     if (opts.avoid) full = full.filter(function (f) { return opts.avoid.indexOf(mixKey(pieces(f.o))) < 0; });
     while (out.length < n && full.length) {
       full.forEach(function (f) {
-        f.adj = f.score - f.bad * 12 - (f.odd ? 12 : 0);
+        f.adj = f.score - f.bad * 12 - (f.odd ? 12 : 0) - f.off * 2.5;
         pieces(f.o).forEach(function (p) {
           if (used[p.id] && p !== must) f.adj -= used[p.id] * (p.cat === 'shoes' || p.cat === 'coat' ? 0.8 : p.cat === 'dress' ? 6 : 3);
         });
