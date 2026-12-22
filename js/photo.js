@@ -64,20 +64,18 @@ var Photo = (function () {
     var w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data;
     return [0, w - 1, (h - 1) * w, h * w - 1].filter(function (p) { return d[p * 4 + 3] < 20; }).length >= 2;
   }
-  // Keeps only what is inside the outline drawn by finger. Points are fractions of width and height.
-  function trace(cv, pts) {
-    var o = canvas(cv.width, cv.height), g = o.getContext('2d');
-    g.beginPath(); pts.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0] * cv.width, p[1] * cv.height); }); g.closePath(); g.clip(); g.drawImage(cv, 0, 0);
-    return trim(o);
+  // A loose loop drawn by finger. The exact edge is found inside it; if that is unclear, the loop itself is the edge.
+  function trace(cv, pts, strength) {
+    if (!last || last.src !== cv || last.pts !== pts) { last = Cut.prepare(cv, pts); last.pts = pts; }
+    var r = Cut.run(last, strength || 0) || Cut.run(last, -1); return r && trim(r.canvas);
   }
   function fromData(url, cb) { var i = new Image(); i.onload = function () { var c = canvas(i.naturalWidth, i.naturalHeight); c.getContext('2d').drawImage(i, 0, 0); cb(c); }; i.src = url; }
 
   // Flood in from the edges over anything close to the edge color. Returns null if the background is too busy.
   // The tolerance follows how even the backdrop is, so a white shirt on a clean white backdrop is not eaten away.
   // With "careful", a result with a hole through the body of the piece is refused and the original is kept.
-  function cutout(src, careful) {
+  function flood(src, careful) {
     var w = src.width, h = src.height, c = canvas(w, h), g = c.getContext('2d'), im, d, edge = [], i, x, y, p, q, k;
-    if (isCut(src)) return trim(src);
     g.drawImage(src, 0, 0); im = g.getImageData(0, 0, w, h); d = im.data;
     for (x = 0; x < w; x += 2) edge.push(x, (h - 1) * w + x);
     for (y = 0; y < h; y += 2) edge.push(y * w, y * w + w - 1);
@@ -126,6 +124,22 @@ var Photo = (function () {
     var out = canvas(x1 - x0 + 1, y1 - y0 + 1);
     out.getContext('2d').drawImage(c, -x0, -y0);
     return out;
+  }
+
+  // strength comes from the slider. Without it, a result with a hole through the body of the piece is refused.
+  var last = null;
+  function cutout(src, careful, strength) {
+    if (isCut(src)) return trim(src);
+    if (!last || last.src !== src || last.pts) last = Cut.prepare(src);
+    var r = Cut.run(last, strength || 0);
+    if (r && careful && holed(r)) r = null;
+    return r ? trim(r.canvas) : strength ? null : flood(src, careful);
+  }
+  function holed(r) {
+    var x, y, x0 = r.w, y0 = r.h, x1 = 0, y1 = 0, all = 0, open = 0;
+    for (y = 0; y < r.h; y++) for (x = 0; x < r.w; x++) if (r.mask[y * r.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (y = Math.round(y0 + (y1 - y0) * 0.25); y < y0 + (y1 - y0) * 0.6; y++) for (x = Math.round(x0 + (x1 - x0) * 0.38); x < x0 + (x1 - x0) * 0.62; x++) { all++; if (!r.mask[y * r.w + x]) open++; }
+    return open / all > 0.2;
   }
 
   // Each visible pixel near the middle votes for the closest named color.

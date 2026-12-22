@@ -253,16 +253,38 @@
 
   // ---------- settings ----------
   function canFile() { return 'download' in document.createElement('a') || !!navigator.canShare; }
+  function syncLine() {
+    var i = Sync.info(); if (i.busy) return 'Syncing' + (i.left ? ', ' + i.left + ' left' : ''); if (i.error) return i.error;
+    return i.at ? 'Up to date. Last checked at ' + new Date(i.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Connected';
+  }
+  function syncBox() {
+    var h = '<section class="panel"><h2>Sync with your other devices</h2>';
+    if (Sync.info().on) return h + '<p id="sync-line">' + esc(syncLine()) + '</p><p class="soft">Clothes, saved looks, calendar and trips sync by themselves. Your location and style stay separate on each device.</p><div class="row">' + btn('sync-now', 'Sync now') + btn('sync-off', 'Disconnect this device', 'btn ghost') + '</div></section>';
+    return h + '<p>Keeps your phone and iPad the same through your private GitHub storage. Do this once on each device.</p><div class="row tight"><input id="sync-key" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Sync key" placeholder="Sync key">' + btn('sync-paste', 'Paste', 'btn ghost') + btn('sync-on', 'Connect') + '</div><p class="soft">No key yet? <a class="link" href="' + esc(Sync.keyPage()) + '" target="_blank" rel="noopener">Make one on GitHub</a>. Under Repository access choose Only select repositories, then wardrobe-data.</p></section>';
+  }
+  function syncStatus() { var n = document.getElementById('sync-line'); if (n) n.textContent = syncLine(); }
+  // Puts a change from another device on screen, without disturbing anything being typed.
+  var LISTS = { item: 'items', look: 'looks', day: 'days', trip: 'trips' }, drawT = 0;
+  function fromSync(k, v) {
+    var n = LISTS[k.split(':')[0]], id = k.slice(k.indexOf(':') + 1); S[n] = S[n].filter(function (x) { return x.id !== id; }); if (v) S[n].push(v);
+    S.result = null; clearTimeout(drawT); drawT = setTimeout(function () { if (!S.draft && !S.trip && S.tab !== 'settings') render(true); }, 300);
+  }
+  function records() { var m = {}; Object.keys(LISTS).forEach(function (t) { S[LISTS[t]].forEach(function (x) { if (!x.sample) m[t + ':' + x.id] = 1; }); }); return m; }
+  function record(k) { var id = k.slice(k.indexOf(':') + 1); return S[LISTS[k.split(':')[0]]].filter(function (x) { return x.id === id; })[0]; }
+  function connect(key) {
+    key = String(key || '').trim(); if (!/^(github_pat_|ghp_)\w{20,}$/.test(key)) return toast('That is not a GitHub key. It starts with github_pat_.');
+    toast('Connecting'); Sync.connect(key, function (e) { if (e) return toast(e.message); render(true); toast('Connected.'); });
+  }
   function settings() {
     var m = S.set.manual, h = '<header class="top"><h1>Settings</h1></header>';
     h += '<section class="panel"><h2>Weather</h2><p>' + (m ? 'Set by hand' : S.set.place ? 'Using ' + esc(S.set.place.name) + (S.set.place.region ? ', ' + esc(S.set.place.region) : '') : 'No place chosen yet') + '</p><div class="row"><input id="city" type="text" autocorrect="off" placeholder="City" aria-label="City">' + btn('city', 'Search') + btn('locate', 'Use my location', 'btn ghost') + '</div>';
     if (S.places) h += S.places.length ? '<div class="list">' + S.places.map(function (p, i) { return btn('place', '<b>' + esc(p.name) + '</b> ' + esc(p.region), 'li', i); }).join('') + '</div>' : '<p class="soft">No city found with that name.</p>';
     h += '<div class="row">' + chip('manual', '', 'Set by hand', !!m) + (m ? btn('t-', 'Colder', 'btn ghost') + '<strong class="big">' + deg(m.t) + '</strong>' + btn('t+', 'Warmer', 'btn ghost') + chip('t-rain', '', 'Rain', m.rain) : '') + '</div><div class="row">' + chip('unit', 'c', 'Celsius', S.set.unit === 'c') + chip('unit', 'f', 'Fahrenheit', S.set.unit === 'f') + '</div></section>';
     h += '<section class="panel"><h2>Currency</h2><div class="chips">' + ['$', '€', '£', '₺', 'CA$', 'A$'].map(function (c) { return chip('cur', c, c, S.set.cur === c); }).join('') + '</div></section>';
-    h += '<section class="panel"><h2>Backup and moving to another device</h2><p>Your clothes are stored only on this device. A backup holds everything, photos and history included, and opens in this app on any iPad, phone, computer or screen.</p><p class="soft">' + (S.set.lastBackup ? 'Last backup made ' + new Date(S.set.lastBackup).toLocaleDateString() : 'No backup made on this device yet') + '</p><div class="row">' +
+    h += syncBox() + '<section class="panel"><h2>Backup and moving to another device</h2><p>' + (Sync.info().on ? 'Your clothes are on this device and in your private GitHub storage.' : 'Your clothes are stored only on this device.') + ' A backup holds everything, photos and history included, and opens in this app on any iPad, phone, computer or screen.</p><p class="soft">' + (S.set.lastBackup ? 'Last backup made ' + new Date(S.set.lastBackup).toLocaleDateString() : 'No backup made on this device yet') + '</p><div class="row">' +
       (canFile() ? btn('backup-file', 'Save backup file') : btn('backup-pics', 'Make backup pictures')) + '<label class="btn ghost file">Restore a backup<input id="restore" type="file" multiple></label></div>';
     if (S.pics) h += '<div class="note"><p><strong>Touch and hold each picture, then tap Save Image.</strong> They look like colored static; that is your wardrobe. Move them at actual size. A smaller copy will not work.</p>' + S.pics.map(function (p, i) { return '<figure class="bk"><img src="' + p + '" alt="Backup picture ' + (i + 1) + '"><figcaption>' + (i + 1) + ' of ' + S.pics.length + '</figcaption></figure>'; }).join('') + '<div>' + btn('pics-done', 'I saved them all') + '</div></div>';
-    return h + '</section><p class="soft pad">Weather by Open-Meteo.com; only the place is sent, rounded to about 10 km. Looking up a product link sends that link to microlink.io and its picture address to images.weserv.nl. Your own photos never leave this device unless you move a backup.</p>';
+    return h + '</section><p class="soft pad">Weather by Open-Meteo.com; only the place is sent, rounded to about 10 km. Looking up a product link sends that link to microlink.io and its picture address to images.weserv.nl. Your own photos stay on this device unless you turn on syncing or move a backup.</p>';
   }
 
   // ---------- add and edit ----------
@@ -272,10 +294,11 @@
   function field(k, label, ph, extra) { var v = S.draft[k]; return '<div><label for="f-' + k + '">' + label + '</label><input id="f-' + k + '" data-f="' + k + '" ' + (extra || 'type="text" autocorrect="off"') + ' placeholder="' + esc(ph || '') + '" value="' + esc(v || '') + '"></div>'; }
   function edit() {
     var d = S.draft, w = ['Very light', 'Light', 'Medium', 'Warm', 'Very warm'];
-    if (S.trace) return '<header class="top"><h1>Trace around it</h1></header><p>Draw around the piece with your finger in one go. When you lift your finger, everything outside is removed.</p><canvas id="trace"></canvas><div class="row">' + btn('trace-off', 'Cancel', 'btn ghost') + '</div>';
+    if (S.trace) return '<header class="top"><h1>Circle the piece</h1></header><p>Draw a loose loop around the piece with your finger, in one go. The app finds the exact edge inside it.</p><canvas id="trace"></canvas><div class="row">' + btn('trace-off', 'Cancel', 'btn ghost') + '</div>';
     var h = '<header class="top"><h1>' + (S.isNew ? 'Add a piece' : esc(title(d))) + '</h1>' + btn('cancel', 'Close', 'link') + '</header><div class="edit"><div class="shot"><div class="ph big">' + (d.photo ? pic(d) : '<span class="nopic plain">Add a photo<small>or paste the shop\'s picture</small></span>') + '</div>' + (S.busy ? '<p><strong>' + esc(S.busy) + '</strong></p>' : '') +
       '<label class="btn file">' + (d.photo ? 'Change photo' : 'Take or choose a photo') + '<input id="photo" type="file" accept="image/*"></label>' + btn('paste', 'Paste picture or link', 'btn ghost wide') +
-      (d.photo ? '<div class="row mid">' + (S.raw ? chip('cut', '', 'Remove background', d.cut) : '') + (S.raw || !d.cut ? btn('trace', 'Trace by finger', 'link') : '') + '</div>' : '') +
+      (d.photo ? '<div class="row mid">' + (S.raw ? chip('cut', '', 'Remove background', d.cut) : '') + (S.raw || !d.cut ? btn('trace', 'Circle it by finger', 'link') : '') + '</div>' : '') +
+      (S.raw && d.photo ? '<div class="slide"><label for="strength">How much background to remove</label><input id="strength" type="range" min="-100" max="100" step="5" value="' + Math.round((S.strength || 0) * 100) + '"><div class="ends"><span>Less</span><span>More, shadows too</span></div></div>' : '') +
       '<p class="soft"><b>From a shop:</b> touch and hold the product picture in Safari, tap Copy, then tap Paste here. Pick the picture without a model.</p><p class="soft"><b>From an iPhone:</b> touch and hold the piece in your photo, tap Copy Subject, then send it to this iPad.</p></div>' +
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
@@ -307,9 +330,19 @@
   function close() { S.draft = null; S.raw = null; S.trace = null; S.busy = ''; render(); window.scrollTo(0, S.back || 0); }
 
   function usePhoto(cv, cut, careful) {
-    var c = cut ? Photo.cutout(cv, careful && /top|layer|coat|dress/.test(S.draft.cat)) : null;
-    take(c || cv, !!c); if (cut && !c) toast('Kept your photo as it is, because the background could not be removed cleanly. Use Trace by finger to cut the piece out.');
+    var c = cut ? Photo.cutout(cv, careful && /top|layer|coat|dress/.test(S.draft.cat), S.strength || 0) : null;
+    take(c || cv, !!c); if (cut && !c) toast('Kept your photo as it is, because the background could not be removed cleanly. Try the slider, or Circle it by finger.');
     return c || cv;
+  }
+  // The photo follows the slider. Only the picture changes, so the slider is never interrupted.
+  var slideT = 0;
+  function slide(v) {
+    S.strength = v / 100; clearTimeout(slideT);
+    slideT = setTimeout(function () {
+      if (!S.draft || !S.raw) return; var c = S.loop ? Photo.trace(S.raw, S.loop, S.strength) : Photo.cutout(S.raw, false, S.strength || 0.001), im = document.querySelector('.shot .ph img'), chipEl = document.querySelector('.shot [data-act="cut"]');
+      if (!c) return toast('Nothing would be left. Slide back a little.');
+      take(c, true); if (im) im.src = S.draft.photo; if (chipEl) { chipEl.className = 'chip on'; chipEl.setAttribute('aria-pressed', 'true'); }
+    }, 60);
   }
   function take(cv, cut) { var p = Photo.pack(cv, cut), d = S.draft; d.photo = p.photo; d.ratio = p.ratio; d.cut = p.cut; d.on = null; }
   function loadPhoto(file, keepColor) {
@@ -317,7 +350,7 @@
     setTimeout(function () { Photo.load(file, function (err, cv) {
       if (S.draft !== d || !d) return; S.busy = '';
       if (err) { render(true); return toast(err.message); }
-      S.raw = cv; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } auto(); render(true);
+      S.raw = cv; S.loop = null; S.strength = 0; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } auto(); render(true);
     }); }, 30);
   }
   function lookup(url) {
@@ -348,9 +381,9 @@
     c.onpointermove = function (e) { if (!on) return; var a = pts[pts.length - 1], b = at(e); pts.push(b); g.beginPath(); g.moveTo(a[0] * c.width, a[1] * c.height); g.lineTo(b[0] * c.width, b[1] * c.height); g.stroke(); };
     c.onpointercancel = function () { on = false; g.drawImage(src, 0, 0); };
     c.onpointerup = function () {
-      if (!on) return; on = false; var o = pts.length > 8 ? Photo.trace(src, pts) : null;
+      if (!on) return; on = false; S.strength = 0; var o = pts.length > 8 ? Photo.trace(src, pts, 0) : null;
       if (!o) { g.drawImage(src, 0, 0); return toast('Draw all the way around the piece.'); }
-      S.trace = null; take(o, true); S.draft.color = Photo.guessColor(o, true); S.guessed = true; auto(); render(); toast('Cut out. If the edge is off, trace it again.');
+      S.trace = null; S.raw = src; S.loop = pts; take(o, true); S.draft.color = Photo.guessColor(o, true); S.guessed = true; auto(); render(); toast('Cut out. Use the slider to fine-tune it.');
     };
   }
 
@@ -413,6 +446,9 @@
     pack: function (a) { var t = tripBy(S.tripId); if (t.packed[a]) delete t.packed[a]; else t.packed[a] = true; saveTrip(t); },
     'trip-del': function (a) { if (window.confirm('Delete this trip and its packing list?')) Store.write([['del', 'trip:' + a]], function (e) { if (e) return saveFail(e); S.trips = S.trips.filter(function (t) { return t.id !== a; }); S.tripId = null; render(); }); },
     cur: function (a) { S.set.cur = a; saveSet(); render(true); },
+    'sync-now': function () { Sync.run(); }, 'sync-on': function () { connect(document.getElementById('sync-key').value); },
+    'sync-paste': function () { if (!navigator.clipboard || !navigator.clipboard.readText) return toast('Touch and hold the box, then tap Paste.'); navigator.clipboard.readText().then(connect, function () { toast('Touch and hold the box, then tap Paste.'); }); },
+    'sync-off': function () { if (window.confirm('Stop syncing this device? Clothes already here stay here.')) Sync.disconnect(function (e) { if (e) return saveFail(e); render(true); }); },
     paste: paste, lookup: function () { lookup(S.draft.link); }, after: function (a) { S.draft.after = +a; render(true); },
     trace: function () { if (S.raw) { S.trace = S.raw; render(); } else Photo.fromData(S.draft.photo, function (c) { if (S.draft) { S.trace = c; render(); } }); }, 'trace-off': function () { S.trace = null; render(); },
     swap: function () { fill(S.result.outfits[S.pick].items); S.tab = 'room'; render(); },
@@ -453,7 +489,7 @@
     warmth: function (a) { S.draft.warmth = +a; render(true); }, dressy: function (a) { S.draft.dressy = +a; auto(); render(true); },
     rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = !S.draft.wash; if (!S.draft.wash) S.draft.since = 0; render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
     tag: function (a) { var l = S.draft.styles, i = l.indexOf(a); S.touched = true; if (i < 0) l.push(a); else l.splice(i, 1); render(true); },
-    cut: function () { if (S.raw) usePhoto(S.raw, !S.draft.cut); render(true); },
+    cut: function () { S.loop = null; if (S.raw) usePhoto(S.raw, !S.draft.cut); render(true); },
     save: function () {
       var d = S.draft; delete d.sample; d.price = Track.price(d.price); d.link = Products.link(d.link);
       Store.write([['put', 'item:' + d.id, d]], function (e) {
@@ -505,6 +541,7 @@
   });
   document.addEventListener('input', function (e) {
     var f = e.target.getAttribute('data-f');
+    if (e.target.id === 'strength') slide(+e.target.value);
     if (f && S.draft) S.draft[f] = e.target.value;
     if (S.trip && e.target.getAttribute('data-t')) S.trip[e.target.getAttribute('data-t')] = e.target.value;
     if (e.target.id === 'q') { S.q = e.target.value; document.getElementById('grid').innerHTML = grid(); }
@@ -535,6 +572,7 @@
       });
       if (!Engine.style(S.set.style)) S.set.style = Engine.STYLES[0].id;
       refreshWeather(); render();
+      Sync.start(rows, { keys: records, get: record, apply: fromSync, status: syncStatus });
     });
   });
 

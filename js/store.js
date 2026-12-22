@@ -25,7 +25,9 @@ var Store = (function () {
   }
 
   // ops: [['put', key, value] | ['del', key]]. All of them are saved, or none.
-  function write(ops, cb) {
+  // Changes are also marked for syncing, unless they came from syncing.
+  function write(ops, cb, quiet) {
+    if (!quiet) ops = ops.concat(Sync.mark(ops));
     var tx, st, i, done = false;
     function end(err) { if (!done) { done = true; if (cb) cb(err); } }
     try {
