@@ -451,20 +451,22 @@ var Engine = (function () {
   // Which colors go together. Two real colors only pair up when they are listed here; anything else is a clash.
   var FRIENDS = pairs('blue lightblue, lightblue pink, lightblue burgundy, lightblue lilac, lightblue olive, lightblue yellow, lightblue teal, green pink, green sage, green olive, sage pink, sage lilac, sage burgundy, sage olive, olive burgundy, olive orange, olive pink, olive yellow, pink red, pink burgundy, pink hotpink, pink lilac, pink purple, pink teal, red burgundy, lilac purple, orange yellow, orange burgundy');
   // Neutrals that do not go with everything. CLASH is ruled out like two clashing colors, WEAK only loses to a better match.
-  var CLASH = pairs('black blue, black navy, black brown, black teal, black lightblue, brown purple, brown hotpink, brown black, navy purple, navy teal, denim teal, denim blue, camel hotpink, camel purple, grey brown'),
-    WEAK = pairs('black denim, black camel, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, beige yellow, grey camel, grey olive, grey navy, midgrey olive, midgrey camel, brown burgundy');
+  var CLASH = pairs('black navy, black brown, black teal, brown purple, brown hotpink, brown black, navy purple, navy teal, denim teal, denim blue, camel hotpink, camel purple, grey brown'),
+    WEAK = pairs('black camel, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, beige yellow, grey camel, grey olive, grey navy, midgrey olive, midgrey camel, brown burgundy');
   function pairs(s) { var m = {}; s.split(', ').forEach(function (p) { p = p.split(' '); m[p[0] + ' ' + p[1]] = m[p[1] + ' ' + p[0]] = 1; }); return m; }
   // 2: clash, 1: not the best match, 0: fine
-  function clash(a, b) {
-    var k = a + ' ' + b; if (a === b) return 0;
+  // tone: how light the darkest piece of a color is, 0 to 1. Black goes with blue as long as the blue is clearly blue, so not with near-black navy.
+  function clash(a, b, tone) {
+    var k = a + ' ' + b, t; if (a === b) return 0;
+    if (/^black (navy|denim)$|^(navy|denim) black$/.test(k)) { a = a === 'black' ? b : a; t = tone && tone[a] != null ? tone[a] : hexLab(color(a).hex)[0]; return a === 'navy' ? (t < 0.36 ? 2 : 1) : t < 0.36 ? 1 : 0; }
     if (!color(a).neutral && !color(b).neutral) return FRIENDS[k] ? 0 : 2;
     return CLASH[k] ? 2 : WEAK[k] ? 1 : 0;
   }
 
   function colorScore(items) {
-    var accents = [], patterned = 0, ids = {}, count = 0, s = 0, i, j, d, c, bad = 0, weak = 0, all;
+    var accents = [], patterned = 0, ids = {}, count = 0, s = 0, i, j, d, c, bad = 0, weak = 0, all, tone = {};
     for (i = 0; i < items.length; i++) {
-      c = color(items[i].color);
+      c = color(items[i].color); tone[c.id] = Math.min(tone[c.id] == null ? 1 : tone[c.id], light(items[i]));
       if (!ids[c.id]) { ids[c.id] = 1; count++; if (!c.neutral) accents.push(c); }
       if (items[i].pattern && items[i].pattern !== 'solid') patterned++;
     }
@@ -472,7 +474,7 @@ var Engine = (function () {
     else if (accents.length === 1) s += 1.4;
     else s += accents.length === 2 ? 0.3 : -2.5;
     all = Object.keys(ids);
-    for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) { d = clash(all[i], all[j]); if (d === 2) bad++; else if (d) weak++; }
+    for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) { d = clash(all[i], all[j], tone); if (d === 2) bad++; else if (d) weak++; }
     if (accents.length > 2) bad++; // three real colors at once is too much, even when each pair works
     s -= bad * 4 + weak * 0.9;
     if (count > 3) s -= (count - 3) * 0.7;
