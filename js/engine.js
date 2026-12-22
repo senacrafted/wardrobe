@@ -7,10 +7,10 @@ var Engine = (function () {
     ['white', 'White', '#f7f7f5', 'n'], ['cream', 'Cream', '#efe6d2', 'n'],
     ['beige', 'Beige', '#d3c0a1', 'n'], ['camel', 'Camel', '#b98a55', 'n'],
     ['brown', 'Brown', '#64432e', 'n'], ['lightgrey', 'Light grey', '#c4c6c8', 'n'],
-    ['grey', 'Charcoal', '#56595e', 'n'], ['black', 'Black', '#1b1b1d', 'n'],
+    ['midgrey', 'Grey', '#8c8e91', 'n'], ['grey', 'Charcoal', '#56595e', 'n'], ['black', 'Black', '#1b1b1d', 'n'],
     ['navy', 'Navy', '#212d4a', 'n'], ['denim', 'Denim blue', '#5b7ba0', 'n'],
     ['lightblue', 'Light blue', '#aec8e0', 210], ['blue', 'Blue', '#2f5fb3', 220],
-    ['green', 'Forest green', '#2c4f3c', 150], ['sage', 'Sage', '#9fae93', 100],
+    ['teal', 'Teal', '#1f6e75', 190], ['green', 'Green', '#2c5a40', 150], ['sage', 'Sage', '#9fae93', 100],
     ['olive', 'Olive', '#6b6a3a', 60], ['yellow', 'Yellow', '#e9c24c', 45],
     ['orange', 'Orange', '#d9743a', 22], ['red', 'Red', '#b92b30', 0],
     ['burgundy', 'Burgundy', '#672434', 345], ['pink', 'Soft pink', '#ecc3c9', 350],
@@ -193,53 +193,53 @@ var Engine = (function () {
   function words(s) { return s.split(' '); }
   // Add an aesthetic by adding an entry here; the whole app reads from this list.
   var STYLES = [
-    { id: 'minimal', name: 'Minimal', blurb: 'Clean lines, few colors, nothing extra', dressy: 2, accents: 0, colors: words('black white cream beige lightgrey grey navy'), patterns: words('solid'),
+    { id: 'minimal', name: 'Minimal', blurb: 'Clean lines, few colors, nothing extra', dressy: 2, accents: 0, colors: words('black white cream beige lightgrey midgrey grey navy'), patterns: words('solid'),
       types: words('tee tank bodysuit shirt turtleneck fineknit longsleeve trousers widepants jeans croppedjeans boyfriendjeans momjeans midiskirt dress slipdress knitdress blazer jumper woolcoat trench loafers sneakers ankleboots chelseaboots mules tote structuredbag') },
-    { id: 'casual', name: 'Everyday casual', blurb: 'Easy pieces you reach for without thinking', dressy: 1.2, accents: 1, colors: words('black white cream beige lightgrey grey navy denim lightblue blue olive brown green burgundy'), patterns: words('solid stripe check floral print'),
+    { id: 'casual', name: 'Everyday casual', blurb: 'Easy pieces you reach for without thinking', dressy: 1.2, accents: 1, colors: words('black white cream beige lightgrey midgrey grey navy denim lightblue blue olive brown green burgundy teal'), patterns: words('solid stripe check floral print'),
       types: words('tee tank longsleeve croptop jeans croppedjeans boyfriendjeans momjeans widejeans barreljeans baggyjeans skinnyjeans slimjeans flarejeans bootcutjeans chinos shorts denimshorts denimskirt joggers leggings summerdress overalls hoodie ziphoodie sweatshirt cardigan jumper overshirt denimjacket puffer bomber sneakers hightops sandals slides ankleboots crossbody tote backpack cap sunglasses') },
-    { id: 'cleangirl', name: 'Clean girl', blurb: 'Fresh, polished basics in soft tones', dressy: 1.6, accents: 1, colors: words('white cream beige lightgrey lightblue pink denim brown gold sage'), patterns: words('solid stripe'),
+    { id: 'cleangirl', name: 'Clean girl', blurb: 'Fresh, polished basics in soft tones', dressy: 1.6, accents: 1, colors: words('white cream beige lightgrey midgrey lightblue pink denim brown gold sage'), patterns: words('solid stripe'),
       types: words('tank cami tee bodysuit longsleeve croptop fineknit jeans croppedjeans boyfriendjeans momjeans widejeans barreljeans baggyjeans leggings yogapants linentrousers widepants trousers summerdress slipdress cardigan blazer hoodie sweatshirt trench sneakers flats sandals mules shoulderbag tote jewellery earrings necklace sunglasses') },
-    { id: 'sporty', name: 'Sporty', blurb: 'Made to move, gym to street', dressy: 1, accents: 1, colors: words('black white grey lightgrey navy blue pink lilac sage red'), patterns: words('solid stripe print'),
+    { id: 'sporty', name: 'Sporty', blurb: 'Made to move, gym to street', dressy: 1, accents: 1, colors: words('black white midgrey grey lightgrey navy blue pink lilac sage red teal'), patterns: words('solid stripe print'),
       types: words('sportsbra sporttop tank tee croptop leggings yogapants bikeshorts joggers shorts skort unitard trackjacket hoodie ziphoodie sweatshirt fleece windbreaker puffer puffervest sneakers runners slides gymbag beltbag backpack cap') },
-    { id: 'streetwear', name: 'Streetwear', blurb: 'Baggy shapes, sneakers and graphics', dressy: 1, accents: 1, colors: words('black white grey lightgrey beige olive red blue brown denim'), patterns: words('solid stripe print check'),
+    { id: 'streetwear', name: 'Streetwear', blurb: 'Baggy shapes, sneakers and graphics', dressy: 1, accents: 1, colors: words('black white midgrey grey lightgrey beige olive red blue brown denim'), patterns: words('solid stripe print check'),
       types: words('tee longsleeve croptop bandeau widejeans barreljeans baggyjeans cargo joggers shorts denimshorts hoodie ziphoodie sweatshirt trackjacket overshirt bomber puffer leatherjacket sneakers hightops platforms combatboots crossbody beltbag backpack cap buckethat hat sunglasses') },
-    { id: 'oldmoney', name: 'Old money', blurb: 'Knitwear, loafers and heritage colors', dressy: 2.5, accents: 1, colors: words('navy cream white camel beige brown green burgundy grey lightblue gold'), patterns: words('solid stripe check'),
+    { id: 'oldmoney', name: 'Old money', blurb: 'Knitwear, loafers and heritage colors', dressy: 2.5, accents: 1, colors: words('navy cream white camel beige brown green burgundy midgrey grey lightblue gold'), patterns: words('solid stripe check'),
       types: words('shirt polo fineknit turtleneck blouse trousers widepants chinos linentrousers midiskirt pencilskirt dress shirtdress jumper cardigan knitvest blazer waistcoat woolcoat trench loafers flats tallboots oxfords structuredbag belt silkscarf jewellery watch earrings') },
-    { id: 'tailored', name: 'Modern classic', blurb: 'Sharp tailoring for work and evenings', dressy: 3, accents: 1, colors: words('black navy grey white cream camel lightblue burgundy silver gold'), patterns: words('solid stripe check'),
+    { id: 'tailored', name: 'Modern classic', blurb: 'Sharp tailoring for work and evenings', dressy: 3, accents: 1, colors: words('black navy midgrey grey white cream camel lightblue burgundy silver gold'), patterns: words('solid stripe check'),
       types: words('shirt blouse turtleneck fineknit bodysuit trousers widepants midiskirt pencilskirt dress jumpsuit blazer waistcoat woolcoat trench heels kittenheels loafers ankleboots oxfords structuredbag belt jewellery watch') },
-    { id: 'office', name: 'Office', blurb: 'Work-ready without a full suit', dressy: 2.4, accents: 1, colors: words('black white cream beige lightgrey grey navy lightblue blue camel burgundy green pink'), patterns: words('solid stripe check floral print'),
+    { id: 'office', name: 'Office', blurb: 'Work-ready without a full suit', dressy: 2.4, accents: 1, colors: words('black white cream beige lightgrey midgrey grey navy lightblue blue camel burgundy green pink'), patterns: words('solid stripe check floral print'),
       types: words('shirt blouse fineknit turtleneck polo tunic trousers widepants chinos midiskirt pencilskirt dress shirtdress knitdress jumpsuit blazer cardigan waistcoat knitvest woolcoat trench loafers flats kittenheels heels maryjanes oxfords ankleboots tote structuredbag belt watch') },
     { id: 'preppy', name: 'Preppy', blurb: 'Collars, pleats and stripes', dressy: 2, accents: 2, colors: words('navy white green red burgundy cream lightblue pink yellow camel'), patterns: words('solid stripe check'),
       types: words('polo shirt fineknit chinos dressshorts skort miniskirt shirtdress knitvest cardigan jumper blazer woolcoat trench loafers maryjanes flats oxfords sneakers shoulderbag belt hairpiece') },
-    { id: 'parisian', name: 'Parisian', blurb: 'Effortless, with one good detail', dressy: 2.2, accents: 1, colors: words('black white navy cream red camel grey denim beige'), patterns: words('solid stripe floral'),
+    { id: 'parisian', name: 'Parisian', blurb: 'Effortless, with one good detail', dressy: 2.2, accents: 1, colors: words('black white navy cream red camel midgrey grey denim beige'), patterns: words('solid stripe floral'),
       types: words('tee longsleeve shirt blouse fineknit turtleneck jeans croppedjeans boyfriendjeans momjeans flarejeans bootcutjeans trousers midiskirt miniskirt dress slipdress blazer cardigan trench woolcoat leatherjacket flats maryjanes kittenheels loafers ankleboots shoulderbag structuredbag silkscarf belt sunglasses') },
-    { id: 'scandi', name: 'Scandi', blurb: 'Roomy shapes, soft neutrals, a pop of color', dressy: 1.8, accents: 1, colors: words('white cream beige lightgrey grey black lightblue sage pink lilac yellow brown'), patterns: words('solid stripe check'),
+    { id: 'scandi', name: 'Scandi', blurb: 'Roomy shapes, soft neutrals, a pop of color', dressy: 1.8, accents: 1, colors: words('white cream beige lightgrey midgrey grey black lightblue sage pink lilac yellow brown teal'), patterns: words('solid stripe check'),
       types: words('tee shirt fineknit turtleneck longsleeve widejeans barreljeans baggyjeans widepants maxiskirt midiskirt dress knitdress jumper cardigan overshirt blazer woolcoat puffer teddy trench sneakers mules chelseaboots loafers tote bucketbag scarf hat') },
     { id: 'coquette', name: 'Coquette', blurb: 'Bows, lace and soft pinks', dressy: 2, accents: 2, colors: words('pink white cream lilac lightblue red burgundy hotpink'), patterns: words('solid floral check'),
       types: words('cami bralette corset blouse croptop fineknit miniskirt skort minidress slipdress summerdress cardigan shrug furcoat flats maryjanes kittenheels heels shoulderbag hairpiece necklace earrings tights') },
     { id: 'romantic', name: 'Soft romantic', blurb: 'Florals and floaty layers', dressy: 2.1, accents: 2, colors: words('pink cream white lilac sage lightblue burgundy beige yellow green'), patterns: words('solid floral'),
       types: words('blouse offshoulder cami tunic midiskirt maxiskirt summerdress dress maxidress slipdress cardigan shrug kimono trench flats sandals heeledsandals maryjanes wedges bucketbag necklace earrings sunhat') },
-    { id: 'boho', name: 'Boho', blurb: 'Earthy, loose and layered', dressy: 1.4, accents: 2, colors: words('brown camel cream beige olive orange burgundy white yellow green'), patterns: words('solid floral print'),
+    { id: 'boho', name: 'Boho', blurb: 'Earthy, loose and layered', dressy: 1.4, accents: 2, colors: words('brown camel cream beige olive orange burgundy white yellow green teal'), patterns: words('solid floral print'),
       types: words('tunic blouse offshoulder cami bralette halter linentrousers flarejeans bootcutjeans widepants maxiskirt denimshorts summerdress maxidress romper kimono cardigan suedejacket denimjacket sandals wedges cowboyboots ankleboots bucketbag tote belt necklace bracelet sunhat') },
-    { id: 'coastal', name: 'Coastal', blurb: 'Linen, stripes and sea colors', dressy: 1.6, accents: 1, colors: words('white cream beige lightblue blue navy sage denim'), patterns: words('solid stripe'),
+    { id: 'coastal', name: 'Coastal', blurb: 'Linen, stripes and sea colors', dressy: 1.6, accents: 1, colors: words('white cream beige lightblue blue navy sage denim teal'), patterns: words('solid stripe'),
       types: words('tank tee shirt blouse longsleeve linentrousers widepants jeans croppedjeans boyfriendjeans momjeans shorts dressshorts summerdress maxidress shirtdress romper cardigan jumper overshirt sandals slides flats wedges sneakers tote sunhat sunglasses coverup') },
     { id: 'y2k', name: 'Y2K', blurb: 'Low-rise, shine and early 2000s fun', dressy: 1.4, accents: 3, colors: words('pink hotpink silver white black denim lightblue lilac red brown'), patterns: words('solid stripe check floral print'),
       types: words('croptop bandeau halter corset cami tank tee sheertop flarejeans bootcutjeans widejeans barreljeans baggyjeans cargo capris denimskirt miniskirt denimshorts minidress ziphoodie trackjacket shrug puffer leatherjacket platforms heels kittenheels tallboots sneakers shoulderbag sunglasses belt') },
-    { id: 'edgy', name: 'Edgy', blurb: 'Leather, black and hardware', dressy: 1.7, accents: 1, colors: words('black grey white silver burgundy red brown denim'), patterns: words('solid check print stripe'),
+    { id: 'edgy', name: 'Edgy', blurb: 'Leather, black and hardware', dressy: 1.7, accents: 1, colors: words('black midgrey grey white silver burgundy red brown denim'), patterns: words('solid check print stripe'),
       types: words('tee tank bodysuit corset sheertop bodycon turtleneck skinnyjeans slimjeans leatherpants widejeans barreljeans baggyjeans cargo miniskirt slipdress minidress leatherjacket bomber blazer combatboots platforms ankleboots tallboots crossbody shoulderbag belt ring necklace sunglasses') },
     { id: 'nightout', name: 'Night out', blurb: 'Dressed up for dinner and drinks', dressy: 3, accents: 1, colors: words('black white silver gold red burgundy pink hotpink purple green cream'), patterns: words('solid print'),
       types: words('corset bodysuit halter cami bandeau offshoulder sheertop trousers leatherpants miniskirt midiskirt minidress slipdress bodycon eveningdress jumpsuit blazer leatherjacket furcoat heels heeledsandals kittenheels tallboots clutch shoulderbag jewellery earrings necklace bracelet') },
-    { id: 'formal', name: 'Formal event', blurb: 'Weddings, galas and big occasions', dressy: 3, accents: 1, colors: words('black navy burgundy green silver gold red cream lilac lightblue pink'), patterns: words('solid floral'),
+    { id: 'formal', name: 'Formal event', blurb: 'Weddings, galas and big occasions', dressy: 3, accents: 1, colors: words('black navy burgundy green silver gold red cream lilac lightblue pink teal'), patterns: words('solid floral'),
       types: words('blouse shirt trousers midiskirt maxiskirt slipdress eveningdress maxidress dress jumpsuit blazer waistcoat shrug woolcoat furcoat heels heeledsandals kittenheels clutch structuredbag jewellery earrings necklace bracelet watch') },
-    { id: 'academia', name: 'Dark academia', blurb: 'Tweed, knits and library colors', dressy: 2.4, accents: 1, colors: words('brown burgundy green camel cream black grey navy beige'), patterns: words('solid stripe check'),
+    { id: 'academia', name: 'Dark academia', blurb: 'Tweed, knits and library colors', dressy: 2.4, accents: 1, colors: words('brown burgundy green camel cream black midgrey grey navy beige'), patterns: words('solid stripe check'),
       types: words('shirt turtleneck fineknit blouse trousers chinos pencilskirt midiskirt miniskirt knitdress cardigan jumper knitvest blazer waistcoat woolcoat trench loafers oxfords maryjanes ankleboots tallboots structuredbag backpack belt scarf watch') },
     { id: 'cottage', name: 'Cottagecore', blurb: 'Gingham, puff sleeves and garden days', dressy: 1.6, accents: 2, colors: words('cream white sage green pink yellow brown beige lightblue red'), patterns: words('solid floral check'),
       types: words('blouse tunic offshoulder midiskirt maxiskirt summerdress dress maxidress overalls cardigan jumper knitvest flats maryjanes sandals rainboots ankleboots tote sunhat hairpiece') },
     { id: 'western', name: 'Western', blurb: 'Denim, suede and cowboy boots', dressy: 1.6, accents: 1, colors: words('denim brown camel white cream black beige red'), patterns: words('solid check print floral'),
       types: words('shirt tee tank bodysuit halter jeans croppedjeans boyfriendjeans momjeans flarejeans bootcutjeans denimskirt denimshorts summerdress minidress denimjacket suedejacket leatherjacket overshirt cowboyboots ankleboots bucketbag shoulderbag belt') },
-    { id: 'outdoor', name: 'Outdoorsy', blurb: 'Hikes, dog walks and bad weather', dressy: 1, accents: 2, colors: words('olive green brown beige black grey orange blue navy cream'), patterns: words('solid check stripe'),
+    { id: 'outdoor', name: 'Outdoorsy', blurb: 'Hikes, dog walks and bad weather', dressy: 1, accents: 2, colors: words('olive green brown beige black midgrey grey orange blue navy cream teal'), patterns: words('solid check stripe'),
       types: words('sporttop tee longsleeve sportsbra cargo leggings joggers shorts bikeshorts fleece hoodie ziphoodie overshirt trackjacket puffer puffervest parka windbreaker raincoat skijacket hikingboots runners snowboots rainboots backpack beltbag cap hat gloves') },
-    { id: 'lounge', name: 'Cozy lounge', blurb: 'Soft things for slow days', dressy: 1, accents: 1, colors: words('cream beige lightgrey grey white pink brown black sage lilac'), patterns: words('solid stripe check'),
+    { id: 'lounge', name: 'Cozy lounge', blurb: 'Soft things for slow days', dressy: 1, accents: 1, colors: words('cream beige lightgrey midgrey grey white pink brown black sage lilac'), patterns: words('solid stripe check'),
       types: words('tank tee longsleeve bralette leggings yogapants joggers bikeshorts shorts knitdress hoodie ziphoodie sweatshirt cardigan jumper fleece teddy slides sneakers mules tote hat') }
   ];
 
@@ -249,6 +249,89 @@ var Engine = (function () {
   styleById.auto = AUTO;
   function has(list, x) { return !!list && list.indexOf(x) >= 0; }
   function color(id) { return colorById[id] || colorById.grey; }
+
+  // ---------- reading colors from a photo ----------
+  // Oklab: distances in it follow what the eye sees, so a grey with a hint of blue stays grey.
+  function lab(r, g, b) {
+    function f(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    r = f(r); g = f(g); b = f(b);
+    var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  function unlab(c) {
+    var l = c[0] + 0.3963377774 * c[1] + 0.2158037573 * c[2], m = c[0] - 0.1055613458 * c[1] - 0.0638541728 * c[2], s = c[0] - 0.0894841775 * c[1] - 1.291485548 * c[2]; l = l * l * l; m = m * m * m; s = s * s * s;
+    return '#' + [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(function (v) {
+      v = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return ('0' + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2);
+    }).join('');
+  }
+  function hexLab(h) { var n = parseInt(h.slice(1), 16); return lab(n >> 16, n >> 8 & 255, n & 255); }
+  // One swatch cannot stand for a whole family, so each has more examples of what belongs to it.
+  var MORE = {
+    white: '#ffffff #e9e9e8', cream: '#f5eedc #e8dcc0', beige: '#c8b698 #dccbb4 #b8a88f', camel: '#c19a6b #a87a45', brown: '#4a2f20 #7a5238 #8b6f56 #3a2a22', lightgrey: '#d2d3d5 #b4b6b8',
+    midgrey: '#9b9da0 #7b7d80', grey: '#45474b #67696d', black: '#0a0a0a #2a2a2c', navy: '#364259 #1a2238 #2a3a66 #141c3a', denim: '#6f8db0 #46648a #8aa2bf #3b5070', lightblue: '#c5d9ec #9cc3e6 #87b5e0',
+    blue: '#1f4fd0 #3f7fd6 #234a94 #2b8fd9', teal: '#2a8c8c #17545c #3fb0ac #57c4c4', green: '#1f7a4d #3a9d4a #1d3b2a #4f9a5f #5cb85c #14613b #7cc36a #3f6632 #4f7c3c #2a4526 #445a2c', sage: '#b5c2a9 #8a9c7e #a9cdb4 #bfe0c8 #7f9a86',
+    olive: '#556b2f #55562f #7d7b48 #4b4a2a #8b8a5a', yellow: '#f5dc5a #d9a92b #f3e58c #fff04a', orange: '#f08a2c #b85a2e #e8805c #f7a35c', red: '#e0262d #a01c24 #d9473f', burgundy: '#4f1a27 #7b2338',
+    pink: '#f6dde0 #e3a3ae #f2b6c6', hotpink: '#f0379a #c2307a #ee7fb0', lilac: '#d3c4e6 #a48cc4', purple: '#7a4fa3 #42285c #8b3fb0'
+  }, anchors = [];
+  COLORS.forEach(function (c) { if (MORE[c.id]) (c.hex + ' ' + MORE[c.id]).split(' ').forEach(function (h) { anchors.push({ id: c.id, c: hexLab(h) }); }); });
+  function far(a, b, k) { var l = (a[0] - b[0]) * k, x = a[1] - b[1], y = a[2] - b[2]; return Math.sqrt(l * l + x * x + y * y); }
+  function chroma(c) { return Math.sqrt(c[1] * c[1] + c[2] * c[2]); }
+  function hueGap(a, b) { var d = Math.abs(Math.atan2(a[2], a[1]) - Math.atan2(b[2], b[1])) * 180 / Math.PI; return d > 180 ? 360 - d : d; }
+  // The named family a color belongs to. type: blue jeans are denim, whatever the wash.
+  function family(c, type) {
+    var top = 9, id = 'grey', i, d; if (typeof c === 'string') c = hexLab(c);
+    for (i = 0; i < anchors.length; i++) { d = far(c, anchors[i].c, 0.55); if (d < top) { top = d; id = anchors[i].id; } }
+    return /jeans|denim/.test(type || '') && (/^(blue|lightblue|navy)$/.test(id) || /grey|black/.test(id) && c[2] < -0.012) ? 'denim' : id;
+  }
+  // d: RGBA pixels of a small copy of the photo. Groups them by color. The biggest group is the main color. A second one
+  // only counts when it stands out and sits together in one place, so folds, shadows and stray specks are left out.
+  function readColors(d, w, h, cut, type) {
+    var m = cut ? 0 : 0.26, pts = [], at = new Int32Array(w * h).fill(-1), x, y, i, p, edge = [], back = null, groups = [], left, total;
+    function solid(x, y) { return x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 200; }
+    function sweep(inner) {
+      for (y = Math.floor(h * m); y < h * (1 - m); y++) for (x = Math.floor(w * m); x < w * (1 - m); x++) {
+        if (!solid(x, y) || inner && cut && !(solid(x - 2, y) && solid(x + 2, y) && solid(x, y - 2) && solid(x, y + 2))) continue;
+        i = (y * w + x) * 4; at[y * w + x] = pts.length; pts.push({ c: lab(d[i], d[i + 1], d[i + 2]), g: -1, x: x, y: y });
+      }
+    }
+    sweep(true); if (pts.length < 40) { pts = []; at.fill(-1); sweep(false); } if (!pts.length) return null; total = pts.length;
+    if (!cut) {
+      for (x = 0; x < w; x += 2) edge.push(x, (h - 1) * w + x); for (y = 0; y < h; y += 2) edge.push(y * w, y * w + w - 1);
+      edge = edge.map(function (e) { return lab(d[e * 4], d[e * 4 + 1], d[e * 4 + 2]); }); back = [0, 1, 2].map(function (k) { return edge.map(function (e) { return e[k]; }).sort(function (a, b) { return a - b; })[edge.length >> 1]; });
+    }
+    for (left = total; groups.length < 7 && left > total * 0.008;) {
+      var bins = {}, k, topK = null, c, n, s, turn;
+      pts.forEach(function (p) { if (p.g >= 0) return; k = Math.round(p.c[0] / 0.12) + ',' + Math.round(p.c[1] / 0.03) + ',' + Math.round(p.c[2] / 0.03); var b = bins[k] = bins[k] || [0, 0, 0, 0]; b[0]++; b[1] += p.c[0]; b[2] += p.c[1]; b[3] += p.c[2]; if (!topK || b[0] > bins[topK][0]) topK = k; });
+      c = [1, 2, 3].map(function (j) { return bins[topK][j] / bins[topK][0]; });
+      for (turn = 0; turn < 4; turn++) { s = [0, 0, 0]; n = 0; pts.forEach(function (p) { if (p.g < 0 && far(p.c, c, 0.4) < 0.06) { n++; s[0] += p.c[0]; s[1] += p.c[1]; s[2] += p.c[2]; } }); if (n) c = [s[0] / n, s[1] / n, s[2] / n]; }
+      n = 0; pts.forEach(function (p) { if (p.g < 0 && far(p.c, c, 0.4) < 0.075) { p.g = groups.length; n++; } }); if (!n) break;
+      left -= n; groups.push({ i: groups.length, c: c, n: n });
+    }
+    // Folds make light fabric look darker than it is, so there the brighter part of the group gives the shade.
+    groups.forEach(function (g) { var l = pts.filter(function (p) { return p.g === g.i; }).map(function (p) { return p.c[0]; }).sort(function (a, b) { return a - b; }); var mid = l[l.length >> 1]; g.c = [l[Math.floor(l.length * (0.55 + 0.27 * Math.max(0, Math.min(1, (mid - 0.45) / 0.3))))], g.c[1], g.c[2]]; g.id = family(g.c, type); g.share = g.n / total; });
+    groups.sort(function (a, b) { return b.n - a.n; });
+    var main = groups[0], acc = null, best = 0;
+    if (back && groups[1] && far(main.c, back, 0.6) < 0.06 && groups[1].share > 0.2) main = groups[1];
+    groups.forEach(function (g) {
+      if (g === main || g.id === main.id || back && far(g.c, back, 0.6) < 0.09) return;
+      var v = chroma(g.c), vivid = v > 0.085, own = chroma(main.c), close = 0, need, q, a, b;
+      if (own > 0.035 && v > 0.02 && hueGap(g.c, main.c) < 28) return; // the same color in shade or in light
+      if (!vivid && (g.share < 0.14 || Math.abs(g.c[0] - main.c[0]) < 0.22 && far(g.c, main.c, 0) < 0.07)) return;
+      need = vivid ? 0.008 : 0.14;
+      pts.forEach(function (p) { if (p.g !== g.i) return; q = 0; for (b = -1; b < 2; b++) for (a = -1; a < 2; a++) if ((a || b) && p.x + a >= 0 && p.x + a < w && p.y + b >= 0 && p.y + b < h) { i = at[(p.y + b) * w + p.x + a]; if (i >= 0 && pts[i].g === g.i) q++; } if (q >= 3) close++; });
+      if (close / total < need) return;
+      q = Math.sqrt(g.share) * (vivid ? 0.5 + v * 6 : 0.6); if (q > best) { best = q; acc = g; }
+    });
+    return { color: main.id, hex: unlab(main.c), accent: acc ? acc.id : '', ahex: acc ? unlab(acc.c) : '' };
+  }
+
+  // Colors that one piece picks up from another: red laces with a red logo, or with a red tee.
+  function echoes(items) {
+    var out = [], i, j, a, b;
+    function add(id, x, y) { if (id && !color(id).neutral && !out.some(function (e) { return e.id === id; })) out.push({ id: id, a: x, b: y }); }
+    for (i = 0; i < items.length; i++) for (j = i + 1; j < items.length; j++) { a = items[i]; b = items[j]; if (a.accent && (a.accent === b.accent || a.accent === b.color)) add(a.accent, a, b); if (b.accent && b.accent === a.color) add(b.accent, b, a); }
+    return out;
+  }
 
   // How well one piece suits a style. Roughly -5 to +7.
   function styleScore(item, style) {
@@ -326,6 +409,12 @@ var Engine = (function () {
     if (ids.black && ids.navy) s -= 0.6;
     if (ids.black && ids.brown) s -= 0.6;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
+    s += Math.min(2, echoes(items).length) * 1.3;
+    // An accent that nothing else picks up is fine with neutrals, but not next to a clashing color.
+    items.forEach(function (p) {
+      var a = p.accent && color(p.accent); if (!a || a.neutral || ids[a.id]) return;
+      if (accents.some(function (x) { d = Math.abs(x.hue - a.hue); if (d > 180) d = 360 - d; return d > 40 && d < 150 && x.id !== color(p.color).id; })) s -= 0.5;
+    });
     return { score: s, accents: accents, patterned: patterned, count: count, ids: ids };
   }
 
@@ -378,7 +467,7 @@ var Engine = (function () {
     items.forEach(function (raw) {
       if ((raw.wash && !opts.ignoreWash && raw.id !== opts.mustId) || !by[raw.cat]) return;
       var t = typeById[raw.type] || {}, p = {
-        id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, pattern: raw.pattern,
+        id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, accent: raw.accent, pattern: raw.pattern,
         warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw
       };
       p._s = styleScore(raw, style) + (rand() - 0.5) * jitter * 2;
@@ -511,6 +600,7 @@ var Engine = (function () {
       r.push(names.length > 1 ? 'Calm neutrals: ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + '.' : 'One color head to toe, ' + names[0] + '.');
     } else if (c.accents.length === 1) r.push(cap(lower(c.accents[0].id)) + ' is the one color, with neutrals around it.');
     else r.push(cap(lower(c.accents[0].id)) + ' and ' + lower(c.accents[1].id) + ' together, a bolder mix.');
+    echoes(pieces(o)).slice(0, 1).forEach(function (e) { r.push('The ' + lower(e.id) + ' in the ' + typeById[e.a.type].name.toLowerCase() + ' picks up the ' + lower(e.id) + ' in the ' + typeById[e.b.type].name.toLowerCase() + '.'); });
     if (c.patterned === 1) r.push('One pattern, so everything else stays plain.');
     if (d < -2.2) { warm = 'light'; r.push('A little light for this weather, so add something warm underneath.'); }
     else if (d > 2.2) { warm = 'warm'; r.push('This may feel warm, so be ready to take a layer off.'); }
@@ -524,6 +614,7 @@ var Engine = (function () {
   return {
     COLORS: COLORS, CATS: CATS, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
+    readColors: readColors, family: family, echoes: echoes,
     styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey
   };
 })();
