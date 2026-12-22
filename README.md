@@ -29,3 +29,9 @@ Tests, using the JavaScript engine built into macOS:
 - Product links are read through microlink.io (small free allowance, blocked by some shops). Pasting the shop's picture always works as the alternative.
 - `js/track.js` holds dates, wash rules and statistics. `js/products.js` holds link lookup.
 - `js/sync.js` keeps devices the same through the private `wardrobe-data` project, using a key typed into each device. `js/cut.js` removes photo backgrounds on the device.
+
+## Automatic labels
+
+`site/js/reader.js` and `reader-worker.js` read a photo on the device with Marqo FashionSigLIP (Apache 2.0). The model is downloaded once from huggingface.co and the runtime from jsdelivr.net, both pinned to one version. It needs Safari 16.4 or newer; older devices get the labels through syncing.
+
+Each type, style and pattern is compared with a stored description in `site/data/labels.json`. After adding a type or style in `engine.js`, add its description to `tools/labels.prompts.json`, run `python3 labels_server.py 8790` inside `tools`, open `http://127.0.0.1:8790/labels.html`, and pack the resulting vectors as 8-bit numbers (`types`, `styles`, `patterns`, `dim`, `v`), in the same order.

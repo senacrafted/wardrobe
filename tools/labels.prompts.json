@@ -1,0 +1,708 @@
+{
+"types": [
+[
+"tee",
+"a t-shirt"
+],
+[
+"tank",
+"a tank top"
+],
+[
+"cami",
+"a camisole top with thin straps"
+],
+[
+"croptop",
+"a cropped top"
+],
+[
+"sportsbra",
+"a sports bra"
+],
+[
+"bralette",
+"a lace bralette worn as a top"
+],
+[
+"bandeau",
+"a strapless tube top"
+],
+[
+"halter",
+"a halter neck top"
+],
+[
+"corset",
+"a corset top"
+],
+[
+"bodysuit",
+"a bodysuit"
+],
+[
+"offshoulder",
+"an off-the-shoulder top"
+],
+[
+"sheertop",
+"a sheer mesh top"
+],
+[
+"sporttop",
+"an athletic workout top"
+],
+[
+"longsleeve",
+"a long sleeve t-shirt"
+],
+[
+"shirt",
+"a button-up collared shirt"
+],
+[
+"blouse",
+"a blouse"
+],
+[
+"tunic",
+"a tunic top"
+],
+[
+"polo",
+"a polo shirt"
+],
+[
+"fineknit",
+"a thin fitted knit top"
+],
+[
+"turtleneck",
+"a turtleneck"
+],
+[
+"jeans",
+"straight leg jeans"
+],
+[
+"skinnyjeans",
+"skinny jeans"
+],
+[
+"widejeans",
+"wide leg baggy jeans"
+],
+[
+"flarejeans",
+"flared bootcut jeans"
+],
+[
+"trousers",
+"tailored dress pants"
+],
+[
+"widepants",
+"wide leg pants"
+],
+[
+"linentrousers",
+"loose linen pants"
+],
+[
+"chinos",
+"chino pants"
+],
+[
+"cargo",
+"cargo pants with pockets"
+],
+[
+"leatherpants",
+"leather pants"
+],
+[
+"leggings",
+"leggings"
+],
+[
+"yogapants",
+"flared yoga pants"
+],
+[
+"capris",
+"capri pants"
+],
+[
+"joggers",
+"sweatpants"
+],
+[
+"shorts",
+"casual shorts"
+],
+[
+"denimshorts",
+"denim shorts"
+],
+[
+"bikeshorts",
+"tight biker shorts"
+],
+[
+"dressshorts",
+"tailored dress shorts"
+],
+[
+"miniskirt",
+"a mini skirt"
+],
+[
+"skort",
+"a pleated tennis skirt"
+],
+[
+"denimskirt",
+"a denim skirt"
+],
+[
+"midiskirt",
+"a midi skirt"
+],
+[
+"pencilskirt",
+"a pencil skirt"
+],
+[
+"maxiskirt",
+"a long maxi skirt"
+],
+[
+"summerdress",
+"a light summer sundress"
+],
+[
+"minidress",
+"a short mini dress"
+],
+[
+"dress",
+"a midi dress"
+],
+[
+"maxidress",
+"a long maxi dress"
+],
+[
+"slipdress",
+"a satin slip dress"
+],
+[
+"bodycon",
+"a tight bodycon dress"
+],
+[
+"shirtdress",
+"a button-up shirt dress"
+],
+[
+"knitdress",
+"a knitted sweater dress"
+],
+[
+"eveningdress",
+"a formal evening gown"
+],
+[
+"jumpsuit",
+"a jumpsuit"
+],
+[
+"romper",
+"a romper playsuit"
+],
+[
+"overalls",
+"denim overalls"
+],
+[
+"unitard",
+"an athletic unitard"
+],
+[
+"cardigan",
+"a cardigan"
+],
+[
+"jumper",
+"a knit sweater"
+],
+[
+"sweatshirt",
+"a crewneck sweatshirt"
+],
+[
+"hoodie",
+"a hoodie"
+],
+[
+"ziphoodie",
+"a zip-up hoodie"
+],
+[
+"fleece",
+"a fleece jacket"
+],
+[
+"trackjacket",
+"a zip-up track jacket"
+],
+[
+"blazer",
+"a blazer"
+],
+[
+"waistcoat",
+"a tailored suit vest"
+],
+[
+"knitvest",
+"a knitted sweater vest"
+],
+[
+"overshirt",
+"a flannel overshirt"
+],
+[
+"shrug",
+"a cropped shrug bolero"
+],
+[
+"kimono",
+"an open kimono"
+],
+[
+"trench",
+"a trench coat"
+],
+[
+"woolcoat",
+"a long wool coat"
+],
+[
+"puffer",
+"a puffer jacket"
+],
+[
+"puffervest",
+"a sleeveless puffer vest"
+],
+[
+"parka",
+"a parka with a hood"
+],
+[
+"teddy",
+"a fluffy teddy coat"
+],
+[
+"furcoat",
+"a faux fur coat"
+],
+[
+"raincoat",
+"a waterproof raincoat"
+],
+[
+"windbreaker",
+"a windbreaker jacket"
+],
+[
+"denimjacket",
+"a denim jacket"
+],
+[
+"leatherjacket",
+"a leather jacket"
+],
+[
+"suedejacket",
+"a suede jacket"
+],
+[
+"bomber",
+"a bomber jacket"
+],
+[
+"skijacket",
+"a ski jacket"
+],
+[
+"sneakers",
+"casual sneakers"
+],
+[
+"runners",
+"athletic running shoes"
+],
+[
+"hightops",
+"high-top sneakers"
+],
+[
+"loafers",
+"loafers"
+],
+[
+"oxfords",
+"lace-up oxford shoes"
+],
+[
+"flats",
+"ballet flats"
+],
+[
+"maryjanes",
+"mary jane shoes"
+],
+[
+"heels",
+"high heel pumps"
+],
+[
+"kittenheels",
+"kitten heels"
+],
+[
+"sandals",
+"flat sandals"
+],
+[
+"heeledsandals",
+"strappy heeled sandals"
+],
+[
+"wedges",
+"wedge sandals"
+],
+[
+"platforms",
+"platform shoes"
+],
+[
+"mules",
+"mules or clogs"
+],
+[
+"slides",
+"slides or flip-flops"
+],
+[
+"ankleboots",
+"ankle boots"
+],
+[
+"chelseaboots",
+"chelsea boots"
+],
+[
+"combatboots",
+"lace-up combat boots"
+],
+[
+"cowboyboots",
+"cowboy boots"
+],
+[
+"tallboots",
+"knee-high boots"
+],
+[
+"hikingboots",
+"hiking boots"
+],
+[
+"snowboots",
+"snow boots"
+],
+[
+"rainboots",
+"rubber rain boots"
+],
+[
+"tote",
+"a tote bag"
+],
+[
+"shoulderbag",
+"a shoulder bag"
+],
+[
+"crossbody",
+"a small crossbody bag"
+],
+[
+"structuredbag",
+"a structured leather handbag"
+],
+[
+"bucketbag",
+"a bucket bag"
+],
+[
+"clutch",
+"a clutch evening bag"
+],
+[
+"beltbag",
+"a belt bag fanny pack"
+],
+[
+"backpack",
+"a backpack"
+],
+[
+"gymbag",
+"a gym duffel bag"
+],
+[
+"belt",
+"a belt"
+],
+[
+"jewellery",
+"jewelry"
+],
+[
+"necklace",
+"a necklace"
+],
+[
+"earrings",
+"a pair of earrings"
+],
+[
+"bracelet",
+"a bracelet"
+],
+[
+"ring",
+"a finger ring"
+],
+[
+"watch",
+"a wrist watch"
+],
+[
+"sunglasses",
+"sunglasses"
+],
+[
+"scarf",
+"a warm winter scarf"
+],
+[
+"silkscarf",
+"a silk scarf"
+],
+[
+"hat",
+"a knit beanie hat"
+],
+[
+"cap",
+"a baseball cap"
+],
+[
+"buckethat",
+"a bucket hat"
+],
+[
+"sunhat",
+"a straw sun hat"
+],
+[
+"gloves",
+"a pair of gloves"
+],
+[
+"hairpiece",
+"a hair clip or headband"
+],
+[
+"bra",
+"a bra, underwear lingerie"
+],
+[
+"straplessbra",
+"a strapless bra lingerie"
+],
+[
+"pushupbra",
+"a lace push-up bra lingerie"
+],
+[
+"panties",
+"panties underwear"
+],
+[
+"shapewear",
+"shapewear"
+],
+[
+"thermals",
+"thermal underwear base layer"
+],
+[
+"socks",
+"a pair of socks"
+],
+[
+"tights",
+"sheer tights hosiery"
+],
+[
+"bikini",
+"a bikini"
+],
+[
+"swimsuit",
+"a one-piece swimsuit"
+],
+[
+"coverup",
+"a beach cover-up"
+],
+[
+"pajamas",
+"pajamas"
+],
+[
+"robe",
+"a bathrobe"
+],
+[
+"slippers",
+"house slippers"
+]
+],
+"styles": [
+[
+"minimal",
+"minimalist"
+],
+[
+"casual",
+"casual everyday"
+],
+[
+"cleangirl",
+"clean girl aesthetic"
+],
+[
+"sporty",
+"sporty athletic activewear"
+],
+[
+"streetwear",
+"urban streetwear"
+],
+[
+"oldmoney",
+"old money quiet luxury"
+],
+[
+"tailored",
+"classic tailored"
+],
+[
+"office",
+"business casual office"
+],
+[
+"preppy",
+"preppy collegiate"
+],
+[
+"parisian",
+"french parisian chic"
+],
+[
+"scandi",
+"scandinavian"
+],
+[
+"coquette",
+"coquette feminine with bows and lace"
+],
+[
+"romantic",
+"romantic floral feminine"
+],
+[
+"boho",
+"bohemian boho"
+],
+[
+"coastal",
+"coastal beach linen"
+],
+[
+"y2k",
+"y2k early 2000s"
+],
+[
+"edgy",
+"edgy rock grunge"
+],
+[
+"nightout",
+"glamorous party night out"
+],
+[
+"formal",
+"formal elegant"
+],
+[
+"academia",
+"dark academia"
+],
+[
+"cottage",
+"cottagecore"
+],
+[
+"western",
+"western cowgirl"
+],
+[
+"outdoor",
+"outdoor hiking gorpcore"
+],
+[
+"lounge",
+"cozy loungewear"
+]
+],
+"patterns": [
+[
+"solid",
+"plain solid color fabric"
+],
+[
+"stripe",
+"striped fabric"
+],
+[
+"check",
+"plaid checkered fabric"
+],
+[
+"floral",
+"floral print fabric"
+],
+[
+"print",
+"graphic print or logo"
+]
+]
+}

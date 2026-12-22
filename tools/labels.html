@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><body>labels<script type=module>
+window.LOG=[];const say=x=>LOG.push(Math.round(performance.now()/1000)+'s '+x);
+try{
+const t=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+t.env.backends.onnx.wasm.numThreads=4; say('isolated '+crossOriginIsolated);
+const id='Marqo/marqo-fashionSigLIP',tok=await t.AutoTokenizer.from_pretrained(id),txt=await t.SiglipTextModel.from_pretrained(id,{dtype:'int8',device:'wasm'}); say('text model');
+const P=await(await fetch('labels.prompts.json')).json(),norm=v=>{const n=Math.hypot(...v);return v.map(x=>x/n)};
+const emb=async a=>{const out=[];for(let i=0;i<a.length;i+=4){const o=await txt(tok(a.slice(i,i+4),{padding:'max_length',truncation:true})),e=Object.values(o).find(v=>v.dims.length===2),d=e.dims[1];for(let k=0;k<e.dims[0];k++)out.push(norm(Array.from(e.data.slice(k*d,k*d+d))));window.N=(window.N||0)+e.dims[0];await new Promise(r=>setTimeout(r))}return out};
+const E={types:await emb(P.types.map(x=>'a photo of '+x[1])),styles:await emb(P.styles.map(x=>x[1]+' style clothing')),patterns:await emb(P.patterns.map(x=>'clothing with '+x[1]))};
+const r=v=>v.map(x=>+x.toFixed(5));for(const k in E)E[k]=E[k].map(r);
+await fetch('/save',{method:'POST',body:JSON.stringify(E)}); say('SAVED');
+}catch(e){say('ERR '+e.message)}
+</script>
