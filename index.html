@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wardrobe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wardrobe">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fbfbfa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="main"><p id="boot" style="padding:40px 0;font-size:20px">Opening your wardrobe</p></main>
+<script>
+/* Says what went wrong instead of leaving a blank screen. Written for very old browsers. */
+var bootErrors = [];
+function bootShow(more) {
+  var b = document.getElementById('boot');
+  if (b) { b.innerHTML = 'The wardrobe is not opening. Please send a photo of this message.<br><br>'; b.appendChild(document.createTextNode((bootErrors.join(' | ') || more) + ' | ' + navigator.userAgent)); }
+}
+window.onerror = function (m, f, l) { if (String(f).indexOf('/.netlify/') < 0) { bootErrors.push(m + ' in ' + f + ' line ' + l); bootShow(''); } };
+setTimeout(function () { bootShow('Some files did not arrive. Check the Wi-Fi and open it again'); }, 30000);
+</script>
+<nav id="nav" aria-label="Sections"></nav>
+<div id="toast" role="status"></div>
+<script src="js/engine.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/samples.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/store.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/photo.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/weather.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/figure.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/backup.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/app.js" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+</body>
+</html>
