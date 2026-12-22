@@ -84,9 +84,12 @@ input[type=text], input[type=date] { width: 100%; padding: 11px 13px; border: 1p
 .f label { display: block; font-weight: 600; font-size: 15px; margin: 26px 0 10px; } .f label:first-child { margin-top: 0; }
 .two { display: flex; gap: 14px; } .two > div { flex: 1 1 0; min-width: 0; } .f .two label { margin: 16px 0 8px; font-weight: 500; color: var(--soft); font-size: 14px; } .f > label:first-child { font-weight: 500; color: var(--soft); font-size: 14px; margin-bottom: 8px; }
 .f .chips + .sub { padding-top: 10px; border-top: 1px solid var(--line); }
-.fold { display: block; width: 100%; padding: 16px 0; margin: 20px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; } .fold::after { content: '+'; float: right; font-weight: 400; font-size: 20px; line-height: 22px; } .fold.open::after { content: '\2013'; } .fold.open { border-bottom: 0; } .shot .fold { margin-top: 10px; }
+.fold { display: block; width: 100%; padding: 16px 0; margin: 20px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; } .fold::after { content: '+'; float: right; font-weight: 400; font-size: 20px; line-height: 22px; } .fold.open::after { content: '\2013'; } .fold.open { border-bottom: 0; }
 .slide { margin: 10px 0 14px; font-size: 15px; } .slide label { display: block; margin-top: 8px; } .slide label span { float: right; color: var(--soft); } .slide input { width: 100%; height: 40px; margin: 0; accent-color: var(--ink); } .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
 #crop, #trace { display: block; touch-action: none; max-width: 100%; } .editing #main { padding-top: calc(20px + env(safe-area-inset-top)); }
+
+.retouch .shot { width: 52%; } .retouch .shot .big { height: calc(100vh - 190px); min-height: 320px; max-height: 720px; padding: 18px; background: var(--paper); border-radius: 2px; } .retouch h2 { margin: 30px 0 4px; } .retouch h2:first-child { margin-top: 0; } .retouch .f label:first-child { margin: 8px 0 0; } .retouch .f label { font-weight: 500; margin: 12px 0 0; }
+.top .row { margin: 0; flex-wrap: nowrap; }
 
 /* calendar */
 .cal { display: flex; flex-wrap: wrap; margin-bottom: 10px; }
@@ -112,7 +115,7 @@ input[type=text], input[type=date] { width: 100%; padding: 11px 13px; border: 1p
 @media (max-width: 620px) {
   #nav { overflow-x: auto; scrollbar-width: none; padding-left: 6px; } #nav::-webkit-scrollbar { display: none; } #nav button { flex: none; padding: 16px 12px; }
   #main { padding-left: 18px; padding-right: 18px; } h1 { font-size: 38px; } .card, .looks .card { width: 50%; } .card .ph { height: 180px; }
-  .look, .edit, .plan, .pairs { display: block; } .stage, .shot, .stick { width: 100%; padding: 0; margin: 0 0 18px; } .stick { position: static; } .flat { height: 440px; } .shot .big { height: 300px; }
+  .look, .edit, .plan, .pairs { display: block; } .stage, .shot, .stick { width: 100%; padding: 0; margin: 0 0 18px; } .stick { position: static; } .flat { height: 440px; } .shot .big { height: 300px; } .retouch .shot { width: 100%; position: sticky; top: 0; z-index: 2; background: var(--page); padding: 6px 0; } .retouch .shot .big { height: 40vh; min-height: 0; position: static; }
   .nums { flex-wrap: wrap; } .num { flex: 1 1 50%; padding-bottom: 16px; } .bv { width: 80px; } .tabs { gap: 22px; margin-right: -18px; }
   .cell { height: 78px; padding: 3px 1px; } .cell .mini { height: 38px; width: 42px; } .cell em { font-size: 10px; left: 0; right: 0; }
 }
