@@ -1,0 +1,62 @@
+/* Dates, wash rules and wardrobe statistics. No screen code here, so it can be tested alone. */
+var Track = (function () {
+  'use strict';
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function key(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function date(k) { var a = k.split('-'); return new Date(+a[0], +a[1] - 1, +a[2], 12); }
+  function add(k, n) { var d = date(k); d.setDate(d.getDate() + n); return key(d); }
+  function isKey(k) { return typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && key(date(k)) === k; }
+  function range(from, to, max) { var r = []; while (from <= to && r.length < max) { r.push(from); from = add(from, 1); } return r; }
+  // Weeks start on Sunday. Empty cells are null.
+  function month(y, m) {
+    var n = new Date(y, m + 1, 0).getDate(), r = [], i;
+    for (i = 0; i < new Date(y, m, 1).getDay(); i++) r.push(null);
+    for (i = 1; i <= n; i++) r.push(y + '-' + p2(m + 1) + '-' + p2(i));
+    while (r.length % 7) r.push(null);
+    return r;
+  }
+
+  var WASH = { fineknit: 3, turtleneck: 3, jeans: 6, trousers: 4, chinos: 3, linentrousers: 2, joggers: 2, leggings: 1, shorts: 2, miniskirt: 4, midiskirt: 4, summerdress: 1, dress: 2, knitdress: 3, jumpsuit: 2, cardigan: 5, jumper: 5, hoodie: 3 };
+  function washAfter(type) { var t = Engine.type(type); return WASH[type] || (t && t.cat === 'top' ? 1 : 0); }
+
+  // Changes one piece for one wear, or takes one wear back. 0 in "after" means it never needs washing by count.
+  function worn(i, k, back, days) {
+    var last = 0;
+    if (!back) {
+      i.worn = (i.worn || 0) + 1; i.since = (i.since || 0) + 1; i.lastWorn = Math.max(i.lastWorn || 0, date(k).getTime());
+      if (i.after && i.since >= i.after) i.wash = true;
+    } else {
+      i.worn = Math.max(0, (i.worn || 0) - 1); i.since = Math.max(0, (i.since || 0) - 1);
+      if (i.wash && i.after && i.since < i.after) i.wash = false;
+      (days || []).forEach(function (d) { if (d.done && d.items.indexOf(i.id) >= 0) last = Math.max(last, date(d.date).getTime()); });
+      i.lastWorn = last;
+    }
+    return i;
+  }
+
+  // Reads 1,234.50 and 1.234,50 alike: only a last separator followed by one or two digits is a decimal point.
+  function price(v) {
+    if (typeof v === 'number') return v > 0 ? v : 0;
+    var t = String(v || '').replace(/[^\d.,]/g, ''), m = /^(.*)[.,](\d{1,2})$/.exec(t);
+    return parseFloat(m ? (m[1].replace(/[.,]/g, '') || '0') + '.' + m[2] : t.replace(/[.,]/g, '')) || 0;
+  }
+
+  function count(list, fn) {
+    var m = {}; list.forEach(function (x) { var k = fn(x); if (k) m[k] = (m[k] || 0) + 1; });
+    return Object.keys(m).map(function (k) { return { id: k, n: m[k] }; }).sort(function (a, b) { return b.n - a.n; });
+  }
+  function stats(items, days, today) {
+    var priced = items.filter(function (i) { return i.price > 0; }), done = days.filter(function (d) { return d.done; }), brands = {};
+    priced.forEach(function (i) { var b = i.brand || 'No brand'; brands[b] = (brands[b] || 0) + i.price; });
+    return {
+      items: items.length, outfits: done.length, month: done.filter(function (d) { return d.date.slice(0, 7) === today.slice(0, 7); }).length,
+      value: priced.reduce(function (s, i) { return s + i.price; }, 0), unpriced: items.length - priced.length,
+      perWear: priced.filter(function (i) { return i.worn > 0; }).map(function (i) { return { item: i, cost: i.price / i.worn }; }).sort(function (a, b) { return a.cost - b.cost; }),
+      most: items.filter(function (i) { return i.worn > 0; }).sort(function (a, b) { return b.worn - a.worn; }),
+      never: items.filter(function (i) { return !i.worn; }).sort(function (a, b) { return (a.added || 0) - (b.added || 0); }),
+      cats: count(items, function (i) { return i.cat; }), colors: count(items, function (i) { return i.color; }),
+      brands: Object.keys(brands).map(function (b) { return { id: b, n: brands[b] }; }).sort(function (a, b) { return b.n - a.n; })
+    };
+  }
+  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, worn: worn, stats: stats };
+})();

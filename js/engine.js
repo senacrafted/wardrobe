@@ -25,7 +25,7 @@ var Engine = (function () {
     { id: 'bag', name: 'Bags' }, { id: 'extra', name: 'Accessories' }
   ];
 
-  // id, name, category, warmth 1-5, dressiness 1-3, drawing, rain-ready
+  // id, name, category, warmth 1-5, dressiness 1-3, (unused), rain-ready
   var TYPES = [
     ['tee', 'T-shirt', 'top', 1, 1, 'tee'], ['tank', 'Tank or cami', 'top', 1, 1, 'tank'],
     ['longsleeve', 'Long sleeve top', 'top', 2, 1, 'sweater'], ['shirt', 'Shirt', 'top', 2, 3, 'shirt'],
@@ -54,7 +54,7 @@ var Engine = (function () {
     ['sunglasses', 'Sunglasses', 'extra', 1, 2, 'glasses'], ['scarf', 'Warm scarf', 'extra', 4, 2, 'scarf'],
     ['silkscarf', 'Silk scarf', 'extra', 1, 3, 'scarf'], ['hat', 'Warm hat', 'extra', 4, 1, 'hat'],
     ['cap', 'Cap', 'extra', 1, 1, 'hat']
-  ].map(function (t) { return { id: t[0], name: t[1], cat: t[2], warmth: t[3], dressy: t[4], shape: t[5], rain: !!t[6] }; });
+  ].map(function (t) { return { id: t[0], name: t[1], cat: t[2], warmth: t[3], dressy: t[4], rain: !!t[6] }; });
 
   var PATTERNS = [
     { id: 'solid', name: 'Plain' }, { id: 'stripe', name: 'Stripes' }, { id: 'check', name: 'Check' },
@@ -198,13 +198,14 @@ var Engine = (function () {
     var now = opts.now || Date.now(), n = opts.count || 3, by = {}, must = null, bases = [], cores = [], full = [], out = [], used = {};
     CATS.forEach(function (c) { by[c.id] = []; });
     items.forEach(function (raw) {
-      if ((raw.wash && raw.id !== opts.mustId) || !by[raw.cat]) return;
+      if ((raw.wash && !opts.ignoreWash && raw.id !== opts.mustId) || !by[raw.cat]) return;
       var t = typeById[raw.type] || {}, p = {
         id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, pattern: raw.pattern,
         warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw
       };
       p._s = styleScore(raw, style) + (rand() - 0.5) * jitter * 2;
       if (raw.fav) p._s += 0.5;
+      if (opts.bonus && opts.bonus[raw.id]) p._s += opts.bonus[raw.id];
       if (raw.lastWorn && now - raw.lastWorn < 4 * 864e5 && (p.cat === 'top' || p.cat === 'dress')) p._s -= 2;
       by[p.cat].push(p);
       if (raw.id === opts.mustId) must = p;
@@ -262,6 +263,7 @@ var Engine = (function () {
       full.push(top);
     });
 
+    if (opts.avoid) full = full.filter(function (f) { return opts.avoid.indexOf(mixKey(pieces(f.o))) < 0; });
     while (out.length < n && full.length) {
       full.forEach(function (f) {
         f.adj = f.score;
@@ -277,6 +279,9 @@ var Engine = (function () {
     }
     return { outfits: out, missing: missing };
   }
+
+  // The part of an outfit that a thumbs-down is about: clothes, not shoes or bag.
+  function mixKey(list) { return list.filter(function (p) { return /top|bottom|dress|layer/.test(p.cat); }).map(function (p) { return p.id; }).sort().join(); }
 
   // Bag and accessory are chosen last, to go with what is already there.
   function finish(o, by, ctx, must) {
@@ -327,6 +332,6 @@ var Engine = (function () {
   return {
     COLORS: COLORS, CATS: CATS, TYPES: TYPES, PATTERNS: PATTERNS, STYLES: STYLES,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
-    styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest
+    styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey
   };
 })();

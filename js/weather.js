@@ -18,11 +18,23 @@ var Weather = (function () {
   function fetchFor(place, cb) {
     // One decimal is about 10 km: enough for weather without sending an exact position.
     var q = '?latitude=' + place.lat.toFixed(1) + '&longitude=' + place.lon.toFixed(1) +
-      '&current=temperature_2m,apparent_temperature,weather_code&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_days=3&timezone=auto';
+      '&current=temperature_2m,apparent_temperature,weather_code&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_days=16&timezone=auto';
     get(['https://api.open-meteo.com/v1/forecast' + q, 'api/weather' + q], function (err, j) {
       if (err) return cb(err);
       if (!j.hourly || !j.hourly.time || !j.current) return cb(new Error('The weather service sent an unexpected answer.'));
       cb(null, { at: Date.now(), current: j.current, hourly: j.hourly });
+    });
+  }
+
+  // For trips too far ahead to forecast: the same days last year, moved to this year's dates.
+  function lastYear(place, from, to, cb) {
+    function back(k) { return (+k.slice(0, 4) - 1) + (k.slice(5) === '02-29' ? '-02-28' : k.slice(4)); }
+    var a = back(from), b = back(to);
+    get(['https://archive-api.open-meteo.com/v1/archive?latitude=' + place.lat.toFixed(1) + '&longitude=' + place.lon.toFixed(1) + '&start_date=' + a + '&end_date=' + b + '&hourly=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=auto'], function (err, j) {
+      if (err || !j.hourly || !j.hourly.time) return cb(err || new Error('No weather history for this place.'));
+      var h = j.hourly; h.precipitation_probability = [];
+      h.time = h.time.map(function (t, i) { return Track.add(from, Math.floor(i / 24)) + t.slice(10); });
+      cb(null, { at: Date.now(), history: true, current: { time: from + 'T00:00' }, hourly: h });
     });
   }
 
@@ -41,13 +53,13 @@ var Weather = (function () {
   function iso(d) { function p(n) { return (n < 10 ? '0' : '') + n; } return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 
   // Looks at the waking hours that are still ahead, not just this minute.
-  function day(data, offset) {
+  function day(data, want) {
     var fresh = Date.now() - data.at < 3 * 36e5, h = data.hourly, today = fresh ? data.current.time.slice(0, 10) : iso(new Date());
     var dates = [], i, dt, hr, now = fresh ? +data.current.time.slice(11, 13) : new Date().getHours(), from, to, n = 0, sum = 0, tsum = 0;
     var r = { lo: 99, hi: -99, chance: 0, mm: 0, wind: 0, snow: false }, codes = {}, top = 0, sun = 0;
     for (i = 0; i < h.time.length; i++) { dt = h.time[i].slice(0, 10); if (dates.indexOf(dt) < 0) dates.push(dt); }
-    i = dates.indexOf(today); if (i < 0 || !dates[i + offset]) return null;
-    dt = dates[i + offset]; from = offset ? 8 : Math.min(Math.max(8, now), 21); to = offset ? 21 : Math.max(21, Math.min(23, now + 2));
+    if (dates.indexOf(want) < 0) return null;
+    dt = want; var other = data.history || want !== today; from = other ? 8 : Math.min(Math.max(8, now), 21); to = other ? 21 : Math.max(21, Math.min(23, now + 2));
     for (i = 0; i < h.time.length; i++) {
       hr = +h.time[i].slice(11, 13);
       if (h.time[i].slice(0, 10) !== dt || hr < from || hr > to || h.apparent_temperature[i] == null) continue;
@@ -59,8 +71,8 @@ var Weather = (function () {
     }
     if (!n) return null;
     r.feels = sum / n; r.temp = tsum / n; r.rain = !r.snow && (r.chance >= 50 || r.mm >= 1); r.sunny = sun / n > 0.4;
-    r.words = words(top); r.stale = Date.now() - data.at > 6 * 36e5;
+    r.history = !!data.history; r.words = words(top); r.stale = Date.now() - data.at > 6 * 36e5;
     return r;
   }
-  return { fetchFor: fetchFor, search: search, day: day };
+  return { fetchFor: fetchFor, lastYear: lastYear, search: search, day: day };
 })();
