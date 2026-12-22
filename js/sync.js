@@ -3,12 +3,12 @@
    The key stays in this device's storage and is only ever sent to api.github.com. */
 var Sync = (function () {
   'use strict';
-  var API = 'https://api.github.com/repos/', BRANCH = 'main', KINDS = /^(item|look|day|trip):[\w-]+$/;
+  var API = 'https://api.github.com/repos/', BRANCH = 'main', KINDS = /^(item|look|day|trip):[\w-]+$/, SET = 'set:main'; // all settings are one record, kept as 'set' on the device
   var owner = location.hostname.split('.')[0], repo = owner + '/wardrobe-data';
   var st = null, dirty = {}, hooks = null, busy = false, again = false, timer = 0, status = { error: '', busy: false };
 
   function path(k) { return 'data/' + k.replace(':', '/') + '.json'; }
-  function unpath(p) { var m = /^data\/(item|look|day|trip)\/([\w-]+)\.json$/.exec(p); return m ? m[1] + ':' + m[2] : null; }
+  function unpath(p) { var m = /^data\/(item|look|day|trip|set)\/([\w-]+)\.json$/.exec(p); return m ? m[1] + ':' + m[2] : null; }
   function hash(s) { // 53 bits, only used to notice that a photo changed
     var a = 0xdeadbeef, b = 0x41c6ce57, i, c;
     for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
@@ -60,10 +60,20 @@ var Sync = (function () {
       return call('GET', '/git/blobs/' + p, null, true).then(function (data) { v.photo = data; return { mod: j.mod || 0, v: v }; });
     });
   }
+  // Both devices have settings: the newest choices win, but a location is never replaced by an empty one.
+  function mergeSet(mine, theirs, mineWins, first) {
+    var a = mineWins ? mine : theirs, b = mineWins ? theirs : mine, r = JSON.parse(JSON.stringify(a)); r.place = a.place || b.place;
+    if (first) (b.nope || []).forEach(function (x) { if (r.nope.indexOf(x) < 0) r.nope.push(x); }); return r;
+  }
+  function bothSet(got, t) {
+    var v = Backup.clean('set', got.v), first = !st.base[SET]; if (!v) return Promise.resolve();
+    v = mergeSet(hooks.get(SET), v, (dirty[SET] || 0) > got.mod, first); if (!dirty[SET]) dirty[SET] = got.mod || 1;
+    return save([['put', 'set', v]]).then(function () { hooks.apply(SET, v); });
+  }
   // Remote records are checked like a restored backup before they are used.
   function takeIn(k, got, t) {
     var v = Backup.clean(k.split(':')[0], got.v); if (!v || k.slice(k.indexOf(':') + 1) !== v.id) { st.base[k] = t.rec[k]; return save([]); }
-    var sha = t.rec[k], ops = [['put', k, v], ['del', '~' + k]]; delete dirty[k]; st.base[k] = sha;
+    var sha = t.rec[k], ops = [['put', k === SET ? 'set' : k, v], ['del', '~' + k]]; delete dirty[k]; st.base[k] = sha;
     return save(ops).then(function () { hooks.apply(k, v); });
   }
   function once(tries) {
@@ -76,6 +86,7 @@ var Sync = (function () {
         return pool(p.down.concat(p.both), 4, function (k) {
           return fetchRec(k, t).then(function (got) {
             if (dirty[k] !== stamp[k]) { again = true; return; } // changed here while downloading
+            if (k === SET && p.both.indexOf(k) >= 0) return bothSet(got, t).then(function () { stamp[SET] = dirty[SET]; p.up.push(SET); });
             if (p.both.indexOf(k) >= 0 && (dirty[k] || 0) > got.mod) { p.up.push(k); return; }
             var cur = hooks.get(k); if (p.both.indexOf(k) >= 0 && cur && got.v.worn != null) { got.v.worn = Math.max(got.v.worn, cur.worn || 0); got.v.lastWorn = Math.max(got.v.lastWorn || 0, cur.lastWorn || 0); }
             return takeIn(k, got, t);
@@ -123,6 +134,7 @@ var Sync = (function () {
   // Called for every change made in the app. The change marks are saved in the same step as the change itself.
   function mark(ops) {
     var out = [], now = Date.now();
+    ops.forEach(function (o) { if (o[1] === 'set') { now++; dirty[SET] = now; out.push(['put', '~' + SET, now]); } });
     ops.forEach(function (o) { if (KINDS.test(o[1]) && !(o[2] && o[2].sample)) { now++; dirty[o[1]] = now; out.push(['put', '~' + o[1], now]); } });
     if (out.length && st && st.key) soon(); return out;
   }
@@ -139,5 +151,5 @@ var Sync = (function () {
   function disconnect(cb) { st = { key: '', base: {}, head: '', at: 0 }; status.error = ''; save([]).then(function () { cb(null); }, cb); }
   function info() { return { on: !!(st && st.key), at: st ? st.at : 0, busy: status.busy, error: status.error, left: Object.keys(dirty).length }; }
   function keyPage() { return 'https://github.com/settings/personal-access-tokens/new?name=Wardrobe+sync&description=Lets+the+wardrobe+app+save+to+wardrobe-data&target_name=' + encodeURIComponent(owner) + '&expires_in=none&contents=write'; }
-  return { plan: plan, hash: hash, mark: mark, start: start, run: run, connect: connect, disconnect: disconnect, info: info, keyPage: keyPage };
+  return { mergeSet: mergeSet, plan: plan, hash: hash, mark: mark, start: start, run: run, connect: connect, disconnect: disconnect, info: info, keyPage: keyPage };
 })();

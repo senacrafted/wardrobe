@@ -259,18 +259,23 @@
   }
   function syncBox() {
     var h = '<section class="panel"><h2>Sync with your other devices</h2>';
-    if (Sync.info().on) return h + '<p id="sync-line">' + esc(syncLine()) + '</p><p class="soft">Clothes, saved looks, calendar and trips sync by themselves. Your location and style stay separate on each device.</p><div class="row">' + btn('sync-now', 'Sync now') + btn('sync-off', 'Disconnect this device', 'btn ghost') + '</div></section>';
+    if (Sync.info().on) return h + '<p id="sync-line">' + esc(syncLine()) + '</p><p class="soft">Clothes, saved looks, calendar, trips and all your settings, location included, sync by themselves.</p><div class="row">' + btn('sync-now', 'Sync now') + btn('sync-off', 'Disconnect this device', 'btn ghost') + '</div></section>';
     return h + '<p>Keeps your phone and iPad the same through your private GitHub storage. Do this once on each device.</p><div class="row tight"><input id="sync-key" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Sync key" placeholder="Sync key">' + btn('sync-paste', 'Paste', 'btn ghost') + btn('sync-on', 'Connect') + '</div><p class="soft">No key yet? <a class="link" href="' + esc(Sync.keyPage()) + '" target="_blank" rel="noopener">Make one on GitHub</a>. Under Repository access choose Only select repositories, then wardrobe-data.</p></section>';
   }
   function syncStatus() { var n = document.getElementById('sync-line'); if (n) n.textContent = syncLine(); }
   // Puts a change from another device on screen, without disturbing anything being typed.
   var LISTS = { item: 'items', look: 'looks', day: 'days', trip: 'trips' }, drawT = 0;
   function fromSync(k, v) {
+    if (k === 'set:main') {
+      if (!v) return; var was = JSON.stringify(S.set.place), f; for (f in v) if (f !== 'id') S.set[f] = v[f]; S.result = null;
+      if (JSON.stringify(S.set.place) !== was) S.wx = null; refreshWeather(!S.wx); return redraw();
+    }
     var n = LISTS[k.split(':')[0]], id = k.slice(k.indexOf(':') + 1); S[n] = S[n].filter(function (x) { return x.id !== id; }); if (v) S[n].push(v);
-    S.result = null; clearTimeout(drawT); drawT = setTimeout(function () { if (!S.draft && !S.trip && S.tab !== 'settings') render(true); }, 300);
+    S.result = null; redraw();
   }
-  function records() { var m = {}; Object.keys(LISTS).forEach(function (t) { S[LISTS[t]].forEach(function (x) { if (!x.sample) m[t + ':' + x.id] = 1; }); }); return m; }
-  function record(k) { var id = k.slice(k.indexOf(':') + 1); return S[LISTS[k.split(':')[0]]].filter(function (x) { return x.id === id; })[0]; }
+  function redraw() { clearTimeout(drawT); drawT = setTimeout(function () { var a = document.activeElement; if (!S.draft && !S.trip && !(a && a.tagName === 'INPUT')) render(true); }, 300); }
+  function records() { var m = { 'set:main': 1 }; Object.keys(LISTS).forEach(function (t) { S[LISTS[t]].forEach(function (x) { if (!x.sample) m[t + ':' + x.id] = 1; }); }); return m; }
+  function record(k) { if (k === 'set:main') { var c = copy(S.set); delete c.lastBackup; c.id = 'main'; return c; } var id = k.slice(k.indexOf(':') + 1); return S[LISTS[k.split(':')[0]]].filter(function (x) { return x.id === id; })[0]; }
   function connect(key) {
     key = String(key || '').trim(); if (!/^(github_pat_|ghp_)\w{20,}$/.test(key)) return toast('That is not a GitHub key. It starts with github_pat_.');
     toast('Connecting'); Sync.connect(key, function (e) { if (e) return toast(e.message); render(true); toast('Connected.'); });
