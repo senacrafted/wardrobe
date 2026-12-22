@@ -6,7 +6,7 @@
     set: { style: 'minimal', place: null, unit: 'c', cur: '$', nope: [], manual: null, lastBackup: 0 }, wx: null, wxErr: '', wxBusy: false,
     date: Track.key(new Date()), seed: Date.now() % 1e6, pick: 0, result: null, must: null,
     filter: 'all', q: '', draft: null, isNew: false, places: null, pics: null, lookId: null, room: {}, roomCat: 'top',
-    month: null, calDay: null, tripId: null, trip: null, trace: null, cropping: null, look: {}, busy: ''
+    moreStyles: false, seen: null, reading: '', batch: null, month: null, calDay: null, tripId: null, trip: null, trace: null, cropping: null, look: {}, busy: ''
   };
   var main = document.getElementById('main'), nav = document.getElementById('nav'), toastEl = document.getElementById('toast'), toastT;
 
@@ -25,6 +25,7 @@
     return '<span class="nopic" style="background:' + c + ';color:' + (dark ? '#fff' : '#1c2521') + '">' + esc(Engine.type(i.type).name) + '<small>No photo yet</small></span>';
   }
   function money(n) { return esc(S.set.cur) + (n >= 1000 ? Math.round(n) : Math.round(n * 100) / 100 % 1 ? n.toFixed(2) : Math.round(n)); }
+  function wearable(c) { return c.id !== 'other'; }
   function today0() { return Track.key(new Date()); }
   function dayName(k, long) { var t = today0(); return k === t ? 'Today' : k === Track.add(t, 1) ? 'Tomorrow' : Track.date(k).toLocaleDateString('en-US', long ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', day: 'numeric' }); }
   function under(i) { return esc(i.wash ? 'Needs washing' : [i.brand, i.size].filter(Boolean).join(', ') || Engine.type(i.type).name); }
@@ -105,7 +106,7 @@
     plan = dayEntries(S.date).filter(function (d) { return !d.done; })[0];
     if (plan && live(plan).length) h += '<section class="panel plan"><div class="thumb">' + flat(live(plan)) + '</div><div><h2>Planned for ' + dayName(S.date) + '</h2><p>' + live(plan).map(function (x) { return esc(title(x)); }).join(', ') + '</p><div class="row">' + (S.date <= t ? btn('did', 'I wore this', 'btn', plan.id) : '') + btn('undo', 'Remove', 'btn ghost', plan.id) + '</div></div></section>';
     if (!S.items.length) return h + '<section class="empty"><h2>Start with your clothes</h2><p>Add a top, a bottom and a pair of shoes, and the first outfit appears here.</p>' + btn('add', 'Add a piece') + '</section>';
-    h += '<div class="chips styles">' + Engine.STYLES.map(function (s) { return chip('style', s.id, s.name, s.id === S.set.style); }).join('') + '</div><p class="soft blurb">' + esc(Engine.style(S.set.style).blurb) + '</p>';
+    h += '<div class="chips styles">' + [Engine.AUTO].concat(Engine.STYLES).filter(function (s, i) { return S.moreStyles || i < 6 || s.id === S.set.style; }).map(function (s) { return chip('style', s.id, s.name, s.id === S.set.style); }).join('') + btn('more-styles', S.moreStyles ? 'Fewer styles' : 'All ' + Engine.STYLES.length + ' styles', 'link') + '</div><p class="soft blurb">' + esc(Engine.style(S.set.style).blurb) + '</p>';
     if (!c) return h;
     if (!S.result) make(c);
     r = S.result; must = S.must && byId(S.must);
@@ -114,7 +115,7 @@
     if (!r.outfits.length) return h + '<section class="empty"><h2>No outfit to show</h2><p>You need a top and a bottom, or a dress, that are clean and that you have not turned down.</p>' + btn('add', 'Add a piece') + (S.set.nope.length ? btn('nope-clear', 'Bring back turned-down outfits', 'btn ghost') : '') + '</section>';
     o = r.outfits[Math.min(S.pick, r.outfits.length - 1)];
     return h + '<section class="look">' + stage(o.items) + '<div class="info"><div class="row"><div class="seg">' + r.outfits.map(function (x, i) { return chip('pick', i, 'Look ' + (i + 1), i === S.pick); }).join('') + '</div>' + btn('shuffle', 'New ideas', 'link') + '</div>' +
-      tiles(o.items) + '<p class="why">' + o.reasons.text.map(esc).join(' ') + '</p><div class="row">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + btn('nope', 'Not for me', 'link') + '</div></div></section>';
+      tiles(o.items) + '<p class="why">' + (S.set.style === 'auto' ? '<b>' + esc(o.reasons.style) + '.</b> ' : '') + o.reasons.text.map(esc).join(' ') + '</p><div class="row">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + btn('nope', 'Not for me', 'link') + '</div></div></section>';
   }
 
   // ---------- dressing room ----------
@@ -123,7 +124,7 @@
   function room() {
     var on = worn(), l = S.items.filter(function (i) { return i.cat === S.roomCat; }).sort(function (a, b) { return b.added - a.added; });
     var h = '<header class="top"><h1>Dressing room</h1>' + (on.length ? btn('room-clear', 'Take everything off', 'link') : '') + '</header><section class="look"><div class="stick">' + (on.length ? stage(on) : '<div class="stage"><p class="soft pad">Tap pieces to build a look. They appear here.</p></div>') + '</div><div class="info">';
-    h += '<div class="chips">' + Engine.CATS.map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
+    h += '<div class="chips">' + Engine.CATS.filter(wearable).map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
     h += l.length ? '<div class="tiles">' + l.map(function (i) {
       var is = S.room[i.cat] === i.id;
       return '<button type="button" class="tile' + (is ? ' sel' : '') + (i.wash ? ' washing' : '') + '" aria-pressed="' + is + '" data-act="try" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + under(i) + '</small></button>';
@@ -145,13 +146,38 @@
       return '<button type="button" class="card' + (i.wash ? ' washing' : '') + '" data-act="edit" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + under(i) + '</small></button>';
     }).join('') + '</div>';
   }
+  // Pieces saved with a photo while everything was left on the starting choice.
+  function unread() { return S.items.filter(function (i) { return i.photo && !i.sample && !i.lab && i.type === 'tee'; }); }
+  function batchBox() {
+    if (S.batch) return '<p class="note">Labeling ' + Math.min(S.batch.done + 1, S.batch.all) + ' of ' + S.batch.all + (S.batch.load != null && S.batch.load < 100 ? '. Getting the photo reader ready, ' + S.batch.load + '%' : '') + '. Keep the app open.</p>';
+    var n = unread().length; if (!n) return '';
+    return '<p class="note">' + (n === 1 ? 'One photo has' : n + ' photos have') + ' no label yet. ' + (Reader.able ? btn('label-all', 'Label ' + (n === 1 ? 'it' : 'them') + ' for me', 'link') : 'Open the app on your phone to label ' + (n === 1 ? 'it' : 'them') + '. This device is too old to read photos.') + '</p>';
+  }
+  function drawBatch() { var n = document.getElementById('batch'); if (n) n.innerHTML = batchBox(); }
+  function labelAll() {
+    if (S.batch) return; var l = unread().map(function (i) { return i.id; }), found = 0; S.batch = { done: 0, all: l.length, load: null }; drawBatch();
+    function end(msg) { S.batch = null; S.result = null; if (S.tab === 'wardrobe' && !S.draft) render(true); toast(msg); }
+    (function next() {
+      if (!l.length) return end(found + (found === 1 ? ' piece' : ' pieces') + ' labeled. Tap one to check it.');
+      var id = l.shift(), i = byId(id); if (!i || i.lab || S.draft && S.draft.id === id) { S.batch.done++; return next(); }
+      Photo.fromData(i.photo, function (cv) {
+        Reader.read(cv, function (e, r) {
+          if (e) return end(e.message); var n = byId(id); if (!n || n.lab || S.draft && S.draft.id === id) { S.batch.done++; return next(); }
+          n = copy(n); label(n, Products.guess(n.name).type || r.types[0], r);
+          Store.write([['put', 'item:' + id, n]], function (e2) {
+            if (e2) return end('Not saved. Please try again.'); S.items = S.items.map(function (x) { return x.id === id ? n : x; }); found++; S.batch.done++; drawBatch(); var g = document.getElementById('grid'); if (g) g.innerHTML = grid(); next();
+          });
+        }, function (p) { if (S.batch) { S.batch.load = p; drawBatch(); } });
+      });
+    })();
+  }
   function wardrobe() {
     var sample = S.items.some(function (i) { return i.sample; });
     return '<header class="top"><h1>Wardrobe</h1>' + btn('add', 'Add a piece') + '</header>' +
       '<input class="search" id="q" type="text" autocorrect="off" placeholder="Search name, brand, size or color" aria-label="Search" value="' + esc(S.q) + '">' +
       '<div class="chips">' + chip('filter', 'all', 'All ' + S.items.length, S.filter === 'all') + Engine.CATS.map(function (c) { return chip('filter', c.id, c.name, S.filter === c.id); }).join('') + chip('filter', 'wash', 'Needs washing ' + S.items.filter(function (i) { return i.wash; }).length, S.filter === 'wash') + '</div>' +
       (S.filter === 'wash' && S.items.some(function (i) { return i.wash; }) ? '<p>' + btn('washed', 'Everything is washed') + '</p>' : '') +
-      (sample ? '<p class="note">These include example clothes. ' + btn('unsample', 'Remove examples', 'link') + '</p>' : '') + '<div id="grid">' + grid() + '</div>';
+      (sample ? '<p class="note">These include example clothes. ' + btn('unsample', 'Remove examples', 'link') + '</p>' : '') + '<div id="batch">' + batchBox() + '</div><div id="grid">' + grid() + '</div>';
   }
 
   // ---------- saved ----------
@@ -270,7 +296,7 @@
       if (!v) return; var was = JSON.stringify(S.set.place), f; for (f in v) if (f !== 'id') S.set[f] = v[f]; S.result = null;
       if (JSON.stringify(S.set.place) !== was) S.wx = null; refreshWeather(!S.wx); return redraw();
     }
-    var n = LISTS[k.split(':')[0]], id = k.slice(k.indexOf(':') + 1); S[n] = S[n].filter(function (x) { return x.id !== id; }); if (v) S[n].push(v);
+    var n = LISTS[k.split(':')[0]], id = k.slice(k.indexOf(':') + 1); S[n] = S[n].filter(function (x) { return x.id !== id; }); if (v) S[n].push(n === 'items' ? Engine.upgrade(v) : v);
     S.result = null; redraw();
   }
   function redraw() { clearTimeout(drawT); drawT = setTimeout(function () { var a = document.activeElement; if (!S.draft && !S.trip && !(a && a.tagName === 'INPUT')) render(true); }, 300); }
@@ -289,13 +315,33 @@
     h += syncBox() + '<section class="panel"><h2>Backup and moving to another device</h2><p>' + (Sync.info().on ? 'Your clothes are on this device and in your private GitHub storage.' : 'Your clothes are stored only on this device.') + ' A backup holds everything, photos and history included, and opens in this app on any iPad, phone, computer or screen.</p><p class="soft">' + (S.set.lastBackup ? 'Last backup made ' + new Date(S.set.lastBackup).toLocaleDateString() : 'No backup made on this device yet') + '</p><div class="row">' +
       (canFile() ? btn('backup-file', 'Save backup file') : btn('backup-pics', 'Make backup pictures')) + '<label class="btn ghost file">Restore a backup<input id="restore" type="file" multiple></label></div>';
     if (S.pics) h += '<div class="note"><p><strong>Touch and hold each picture, then tap Save Image.</strong> They look like colored static; that is your wardrobe. Move them at actual size. A smaller copy will not work.</p>' + S.pics.map(function (p, i) { return '<figure class="bk"><img src="' + p + '" alt="Backup picture ' + (i + 1) + '"><figcaption>' + (i + 1) + ' of ' + S.pics.length + '</figcaption></figure>'; }).join('') + '<div>' + btn('pics-done', 'I saved them all') + '</div></div>';
-    return h + '</section><p class="soft pad">Weather by Open-Meteo.com; only the place is sent, rounded to about 10 km. Looking up a product link sends that link to microlink.io and its picture address to images.weserv.nl. Your own photos stay on this device unless you turn on syncing or move a backup.</p>';
+    return h + '</section><p class="soft pad">Weather by Open-Meteo.com; only the place is sent, rounded to about 10 km. Looking up a product link sends that link to microlink.io and its picture address to images.weserv.nl. The photo reader is downloaded once from huggingface.co and jsdelivr.net and runs on this device, so photos are not sent to it. Your own photos stay on this device unless you turn on syncing or move a backup.</p>';
   }
 
   // ---------- add and edit ----------
-  function blank(type) { var t = Engine.type(type || 'tee'); return { id: uid('i'), name: '', brand: '', size: '', notes: '', link: '', price: 0, bought: '', cat: t.cat, type: t.id, color: 'white', pattern: 'solid', warmth: t.warmth, dressy: t.dressy, rain: t.rain, styles: [], wash: false, fav: false, photo: '', ratio: 1, cut: false, on: null, added: Date.now(), worn: 0, lastWorn: 0, since: 0, after: Track.washAfter(t.id) }; }
-  function setType(id) { var t = Engine.type(id), d = S.draft; if (d.cat !== t.cat) d.on = null; d.type = t.id; d.cat = t.cat; d.warmth = t.warmth; d.dressy = t.dressy; d.rain = t.rain; d.after = Track.washAfter(t.id); auto(); }
-  function auto() { if (!S.touched) S.draft.styles = Engine.suggestStyles(S.draft); }
+  function blank(type) { var t = Engine.type(type || 'tee'); return { id: uid('i'), name: '', brand: '', size: '', notes: '', link: '', price: 0, bought: '', cat: t.cat, type: t.id, color: 'white', pattern: 'solid', warmth: t.warmth, dressy: t.dressy, rain: t.rain, sv: 2, lab: 0, styles: [], wash: false, fav: false, photo: '', ratio: 1, cut: false, on: null, added: Date.now(), worn: 0, lastWorn: 0, since: 0, after: Track.washAfter(t.id) }; }
+  function shape(d, id) { var t = Engine.type(id); if (d.cat !== t.cat) d.on = null; d.type = t.id; d.cat = t.cat; d.warmth = t.warmth; d.dressy = t.dressy; d.rain = t.rain; d.after = Track.washAfter(t.id); }
+  function setType(id) { shape(S.draft, id); auto(); }
+  function auto() { if (!S.touched) S.draft.styles = Engine.suggestStyles(S.draft, S.seen && S.seen.extra); }
+  // Everything the photo reader can tell about a piece.
+  function label(d, type, r) { if (type !== d.type) shape(d, type); d.pattern = r.pattern; d.styles = Engine.suggestStyles(d, r.extra); d.sv = 2; d.lab = 1; }
+  // force: the owner asked for it, so it may replace what is there. A product name is trusted more than the photo.
+  function look(force) {
+    var d = S.draft, cv = S.base && S.base.cv; if (!d || !cv || !Reader.able) return;
+    var job = S.job = {}; S.reading = 'Looking at the photo'; if (force) { S.typed = S.patted = S.touched = false; } render(true);
+    Reader.read(cv, function (e, r) {
+      if (S.draft !== d || S.job !== job) return; S.reading = '';
+      if (e) { render(true); return toast(e.message); }
+      S.seen = r; if (!S.typed) { var t = Products.guess(d.name).type || r.types[0]; if (t !== d.type) shape(d, t); } if (!S.patted) d.pattern = r.pattern; d.lab = 1; auto(); render(true);
+    }, function (p) {
+      if (S.draft !== d || S.job !== job) return; S.reading = p < 100 ? 'Getting the photo reader ready, ' + p + '%. This happens once.' : 'Looking at the photo'; var n = document.getElementById('reading'); if (n) n.textContent = S.reading;
+    });
+  }
+  function readBox() {
+    var d = S.draft; if (S.reading) return '<p class="note" id="reading">' + esc(S.reading) + '</p>';
+    if (S.seen) return '<div class="note"><p>The photo looks like this. Tap another if it is wrong.</p><div class="chips">' + S.seen.types.map(function (t) { return chip('type', t, Engine.type(t).name, d.type === t); }).join('') + '</div></div>';
+    return d.photo && Reader.able ? '<p>' + btn('look', 'Label it for me', 'btn ghost') + '</p>' : '';
+  }
   function field(k, label, ph, extra) { var v = S.draft[k]; return '<div><label for="f-' + k + '">' + label + '</label><input id="f-' + k + '" data-f="' + k + '" ' + (extra || 'type="text" autocorrect="off"') + ' placeholder="' + esc(ph || '') + '" value="' + esc(v || '') + '"></div>'; }
   function edit() {
     var d = S.draft, w = ['Very light', 'Light', 'Medium', 'Warm', 'Very warm'];
@@ -308,7 +354,7 @@
       '<p class="soft"><b>From a shop:</b> touch and hold the product picture in Safari, tap Copy, then tap Paste here. Pick the picture without a model.</p><p class="soft"><b>From an iPhone:</b> touch and hold the piece in your photo, tap Copy Subject, then send it to this iPad.</p></div>' +
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
-      '<label>What is it?</label><div class="chips">' + Engine.CATS.map(function (c) { return chip('cat', c.id, c.name, d.cat === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return t.cat === d.cat; }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
+      readBox() + '<label>What is it?</label><div class="chips">' + Engine.CATS.map(function (c) { return chip('cat', c.id, c.name, d.cat === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return t.cat === d.cat; }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
       '<label>Main color for matching: ' + Engine.color(d.color).name + (S.guessed ? ' (a guess, check it)' : '') + '</label><div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + (c.id === d.color ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="color" data-arg="' + c.id + '"></button>'; }).join('') + '</div>' +
       '<label>Pattern</label><div class="chips">' + Engine.PATTERNS.map(function (p) { return chip('pattern', p.id, p.name, d.pattern === p.id); }).join('') + '</div>' +
       '<label>Warmth</label><div class="chips">' + w.map(function (n, i) { return chip('warmth', i + 1, n, d.warmth === i + 1); }).join('') + '</div>' +
@@ -318,7 +364,7 @@
       '<label>Wash after</label><div class="chips">' + [1, 2, 3, 4, 5, 6, 10, 0].map(function (n) { return chip('after', n, n ? times(n) : 'Never counts', (d.after || 0) === n); }).join('') + '</div><div class="chips">' + chip('wash', '', 'Needs washing now', d.wash) + chip('fav', '', 'Favorite', d.fav) + '</div>' +
       '<div class="two even">' + field('notes', 'Notes', 'Fabric, fit, care') + '</div>' +
       (S.isNew ? '' : '<p class="soft">' + (d.worn ? times(d.worn) + ', last on ' + new Date(d.lastWorn).toLocaleDateString() + (d.price ? '. ' + money(d.price / d.worn) + ' per wear' : '') + (d.after ? '. ' + (d.since || 0) + ' of ' + d.after + ' wears since washing' : '') : 'Not worn yet') + '</p>') +
-      '<div class="row">' + btn('save', S.isNew ? 'Add to wardrobe' : 'Save changes') + (S.isNew ? '' : btn('around', 'Build an outfit around this', 'btn ghost') + btn('delete', 'Delete', 'link danger')) + '</div></div></div>';
+      '<div class="row">' + btn('save', S.isNew ? 'Add to wardrobe' : 'Save changes') + (S.isNew ? '' : (d.cat === 'other' ? '' : btn('around', 'Build an outfit around this', 'btn ghost')) + btn('delete', 'Delete', 'link danger')) + '</div></div></div>';
     return h;
   }
 
@@ -333,11 +379,11 @@
   }
 
   function open(item, isNew) {
-    noPhoto(); S.draft = item; S.isNew = isNew; S.trace = null; S.busy = ''; S.guessed = false; S.touched = !isNew; S.back = window.pageYOffset; if (isNew) auto(); render();
+    noPhoto(); S.seen = S.job = null; S.reading = ''; S.typed = S.patted = false; S.draft = item; S.isNew = isNew; S.trace = null; S.busy = ''; S.guessed = false; S.touched = !isNew; S.back = window.pageYOffset; if (isNew) auto(); render();
     // A saved photo can be edited too. It is only saved again if something is changed.
     if (item.photo) Photo.fromData(item.photo, function (c) { if (S.draft !== item || S.full) return; S.full = S.raw = c; S.precut = item.cut; S.base = { cv: c, cut: item.cut }; render(true); });
   }
-  function close() { noPhoto(); S.draft = null; S.trace = null; S.busy = ''; render(); window.scrollTo(0, S.back || 0); }
+  function close() { noPhoto(); S.seen = S.job = null; S.reading = ''; S.draft = null; S.trace = null; S.busy = ''; render(); window.scrollTo(0, S.back || 0); }
 
   function usePhoto(cv, cut, careful) {
     var c = cut ? Photo.cutout(cv, careful && /top|layer|coat|dress/.test(S.draft.cat), S.strength || 0) : null;
@@ -405,7 +451,7 @@
     setTimeout(function () { Photo.load(file, function (err, cv) {
       if (S.draft !== d || !d) return; S.busy = '';
       if (err) { render(true); return toast(err.message); }
-      noPhoto(); S.full = S.raw = cv; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } auto(); render(true);
+      noPhoto(); S.full = S.raw = cv; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } S.seen = null; auto(); render(true); look();
     }); }, 30);
   }
   function lookup(url) {
@@ -414,7 +460,7 @@
     Products.lookup(url, function (e, p) {
       if (S.draft !== d) return; S.busy = '';
       if (e) { render(true); return toast(e.message); }
-      if (p.type) setType(p.type); if (p.brand) d.brand = p.brand; if (p.name) d.name = p.name; if (p.color) { d.color = p.color; S.guessed = true; } auto();
+      if (p.type) { setType(p.type); S.typed = true; } if (p.brand) d.brand = p.brand; if (p.name) d.name = p.name; if (p.color) { d.color = p.color; S.guessed = true; } auto();
       if (p.blob) loadPhoto(p.blob, !!p.color); else { render(true); toast('Details filled in, but there was no picture. Copy it from the shop and tap Paste.'); }
     });
   }
@@ -462,8 +508,8 @@
     });
   }
   function wear(items) { logDay(items, S.date, S.date <= today0()); }
-  function keep(items) {
-    var l = { id: 'l' + Date.now().toString(36), style: S.set.style, items: items.map(function (i) { return i.id; }), at: Date.now() }, key = l.items.slice().sort().join();
+  function keep(items, style) {
+    var l = { id: 'l' + Date.now().toString(36), style: style || S.set.style, items: items.map(function (i) { return i.id; }), at: Date.now() }, key = l.items.slice().sort().join();
     if (S.looks.some(function (x) { return x.items.slice().sort().join() === key; })) return toast('This look is already saved.');
     Store.write([['put', 'look:' + l.id, l]], function (e) { if (e) return saveFail(e); S.looks.push(l); toast('Look saved.'); });
   }
@@ -474,12 +520,13 @@
   var A = {
     tab: function (a) { S.tab = a; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
     date: function (a) { S.date = a; S.result = null; render(true); },
-    style: function (a) { S.set.style = a; S.result = null; saveSet(); render(true); },
+    'more-styles': function () { S.moreStyles = !S.moreStyles; render(true); },
+    style: function (a) { S.set.style = a; S.moreStyles = false; S.result = null; saveSet(); render(true); },
     pick: function (a) { S.pick = +a; render(true); },
     shuffle: function () { S.seed += 97; S.result = null; render(true); },
     unmust: function () { S.must = null; S.result = null; render(true); },
     wear: function () { wear(S.result.outfits[S.pick].items); },
-    'save-look': function () { keep(S.result.outfits[S.pick].items); },
+    'save-look': function () { keep(S.result.outfits[S.pick].items, S.result.outfits[S.pick].style); },
     nope: function () { S.set.nope = S.set.nope.concat([Engine.mixKey(S.result.outfits[S.pick].items)]).slice(-300); S.result = null; saveSet(); render(true); toast('You will not see that combination again.'); },
     'nope-clear': function () { S.set.nope = []; S.result = null; saveSet(); render(true); },
     did: function (a) { var p = S.days.filter(function (d) { return d.id === a; })[0], n; if (!p) return; n = copy(p); n.done = true; commit(n, live(p), false, [], 'Noted.'); },
@@ -540,9 +587,10 @@
       Store.write(l.map(function (i) { return ['del', 'item:' + i.id]; }), function (e) { if (e) return saveFail(e); S.items = S.items.filter(function (i) { return !i.sample; }); S.result = null; render(); });
     },
     add: function () { open(blank(), true); }, edit: function (a) { var i = byId(a); if (i) { i = copy(i); if (i.after == null) i.after = Track.washAfter(i.type); open(i, false); } }, cancel: close,
-    cat: function (a) { setType(Engine.TYPES.filter(function (t) { return t.cat === a; })[0].id); render(true); },
-    type: function (a) { setType(a); render(true); },
-    color: function (a) { S.draft.color = a; S.guessed = false; auto(); render(true); }, pattern: function (a) { S.draft.pattern = a; auto(); render(true); },
+    cat: function (a) { S.typed = true; S.draft.lab = 1; setType(Engine.TYPES.filter(function (t) { return t.cat === a; })[0].id); render(true); },
+    look: function () { look(true); }, 'label-all': labelAll,
+    type: function (a) { S.typed = true; S.draft.lab = 1; setType(a); render(true); },
+    color: function (a) { S.draft.color = a; S.guessed = false; auto(); render(true); }, pattern: function (a) { S.patted = true; S.draft.pattern = a; auto(); render(true); },
     warmth: function (a) { S.draft.warmth = +a; render(true); }, dressy: function (a) { S.draft.dressy = +a; auto(); render(true); },
     rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = !S.draft.wash; if (!S.draft.wash) S.draft.since = 0; render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
     tag: function (a) { var l = S.draft.styles, i = l.indexOf(a); S.touched = true; if (i < 0) l.push(a); else l.splice(i, 1); render(true); },
@@ -587,7 +635,7 @@
       Store.write(ops, function (e) {
         if (e) return saveFail(e);
         function merge(old, add) { var m = {}; add.forEach(function (x) { m[x.id] = x; }); return old.filter(function (x) { return !m[x.id]; }).concat(Object.keys(m).map(function (k) { return m[k]; })); }
-        Object.keys(kinds).forEach(function (k) { S[k] = merge(S[k], all[k]); }); if (all.body) S.body = all.body; S.result = null; render(true); toast('Restored ' + all.items.length + ' pieces.');
+        Object.keys(kinds).forEach(function (k) { S[k] = merge(S[k], k === 'items' ? all[k].map(Engine.upgrade) : all[k]); }); if (all.body) S.body = all.body; S.result = null; render(true); toast('Restored ' + all.items.length + ' pieces.');
       });
     })();
   }
@@ -609,6 +657,8 @@
     var t = e.target;
     if (t.id === 'restore' && t.files.length) return restore(Array.prototype.slice.call(t.files));
     if (t.id === 'photo' && t.files[0]) return loadPhoto(t.files[0]);
+    // A typed product name also says what the piece is.
+    if (t.id === 'f-name' && S.draft && S.isNew && !S.typed) { var g = Products.guess(t.value).type; if (g && g !== S.draft.type) setTimeout(function () { if (S.draft && !S.typed) { setType(g); render(true); } }, 250); }
     if (t.id === 'strength' && S.draft) slide(+t.value, true);
     if (t.getAttribute('data-look') && S.draft) lookSlide(t.getAttribute('data-look'), +t.value, true);
   });
@@ -627,7 +677,7 @@
     Store.all(function (e, rows) {
       if (e) return fail(e);
       rows.forEach(function (r) {
-        if (r.k.indexOf('item:') === 0) { if (r.v.after == null) r.v.after = Track.washAfter(r.v.type); S.items.push(r.v); } else if (r.k.indexOf('look:') === 0) S.looks.push(r.v);
+        if (r.k.indexOf('item:') === 0) { if (r.v.after == null) r.v.after = Track.washAfter(r.v.type); S.items.push(Engine.upgrade(r.v)); } else if (r.k.indexOf('look:') === 0) S.looks.push(r.v);
         else if (r.k.indexOf('day:') === 0) S.days.push(r.v); else if (r.k.indexOf('trip:') === 0) S.trips.push(r.v); else if (r.k === 'body') S.body = r.v; else if (r.k === 'wx') S.wx = r.v; else if (r.k === 'set') for (var k in r.v) S.set[k] = r.v[k];
       });
       if (!Engine.style(S.set.style)) S.set.style = Engine.STYLES[0].id;
