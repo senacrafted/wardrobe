@@ -267,9 +267,9 @@ var Engine = (function () {
   function hexLab(h) { var n = parseInt(h.slice(1), 16); return lab(n >> 16, n >> 8 & 255, n & 255); }
   // One swatch cannot stand for a whole family, so each has more examples of what belongs to it.
   var MORE = {
-    white: '#ffffff #e9e9e8', cream: '#f5eedc #e8dcc0', beige: '#c8b698 #dccbb4 #b8a88f', camel: '#c19a6b #a87a45', brown: '#4a2f20 #7a5238 #8b6f56 #3a2a22', lightgrey: '#d2d3d5 #b4b6b8',
-    midgrey: '#9b9da0 #7b7d80', grey: '#45474b #67696d', black: '#0a0a0a #2a2a2c', navy: '#364259 #1a2238 #2a3a66 #141c3a', denim: '#6f8db0 #46648a #8aa2bf #3b5070', lightblue: '#c5d9ec #9cc3e6 #87b5e0',
-    blue: '#1f4fd0 #3f7fd6 #234a94 #2b8fd9', teal: '#2a8c8c #17545c #3fb0ac #57c4c4', green: '#1f7a4d #3a9d4a #1d3b2a #4f9a5f #5cb85c #14613b #7cc36a #3f6632 #4f7c3c #2a4526 #445a2c', sage: '#b5c2a9 #8a9c7e #a9cdb4 #bfe0c8 #7f9a86',
+    white: '#ffffff #e9e9e8 #dbdcd9', cream: '#ded9d2 #d9d2c8 #f5eedc #e8dcc0', beige: '#cdc3b8 #c8b698 #dccbb4 #b8a88f', camel: '#c19a6b #a87a45', brown: '#483f36 #352624 #4a2f20 #7a5238 #8b6f56 #3a2a22', lightgrey: '#d2d3d5 #b4b6b8',
+    midgrey: '#9b9da0 #7b7d80', grey: '#45474b #67696d', black: '#0a0a0a #2a2a2c #353537', navy: '#364259 #1a2238 #2a3a66 #141c3a', denim: '#6f8db0 #46648a #8aa2bf #3b5070', lightblue: '#c5d9ec #9cc3e6 #87b5e0',
+    blue: '#1f4fd0 #3f7fd6 #234a94 #2b8fd9', teal: '#2a8c8c #17545c #3fb0ac #57c4c4', green: '#1f7a4d #3a9d4a #1d3b2a #4f9a5f #5cb85c #14613b #7cc36a #3f6632 #4f7c3c #2a4526 #445a2c #c1e8a3 #a5e07a', sage: '#b5c2a9 #8a9c7e #a9cdb4 #bfe0c8 #7f9a86',
     olive: '#556b2f #55562f #7d7b48 #4b4a2a #8b8a5a', yellow: '#f5dc5a #d9a92b #f3e58c #fff04a', orange: '#f08a2c #b85a2e #e8805c #f7a35c', red: '#e0262d #a01c24 #d9473f', burgundy: '#4f1a27 #7b2338',
     pink: '#f6dde0 #e3a3ae #f2b6c6', hotpink: '#f0379a #c2307a #ee7fb0', lilac: '#d3c4e6 #a48cc4', purple: '#7a4fa3 #42285c #8b3fb0'
   }, anchors = [];
@@ -281,6 +281,10 @@ var Engine = (function () {
   function family(c, type) {
     var top = 9, id = 'grey', i, d; if (typeof c === 'string') c = hexLab(c);
     for (i = 0; i < anchors.length; i++) { d = far(c, anchors[i].c, 0.55); if (d < top) { top = d; id = anchors[i].id; } }
+    // Very dark blue is navy, not black. That difference decides what it can be worn with.
+    if (id === 'black' && c[2] < -0.0125 && c[0] > 0.15) id = 'navy';
+    // Only denim is denim. A knit or a bag in that shade is simply blue or navy.
+    if (id === 'denim' && type && !/jeans|denim|shirt|cap|tote/.test(type)) id = c[0] < 0.46 ? 'navy' : c[0] > 0.7 ? 'lightblue' : 'blue';
     return /jeans|denim/.test(type || '') && (/^(blue|lightblue|navy)$/.test(id) || /grey|black/.test(id) && c[2] < -0.012) ? 'denim' : id;
   }
   // d: RGBA pixels of a small copy of the photo. Groups them by color. The biggest group is the main color. A second one
@@ -312,6 +316,8 @@ var Engine = (function () {
     groups.sort(function (a, b) { return b.n - a.n; });
     var main = groups[0], acc = null, best = 0;
     if (back && groups[1] && far(main.c, back, 0.6) < 0.06 && groups[1].share > 0.2) main = groups[1];
+    // White soles and laces take up a lot of a shoe, but the rest of it is what color the shoe is.
+    if (/sneakers|hightops|runners/.test(type || '') && main.id === 'white' && groups[1] && groups[1].share > 0.28 && groups[1].id !== 'white') main = groups[1];
     groups.forEach(function (g) {
       if (g === main || g.id === main.id || back && far(g.c, back, 0.6) < 0.09) return;
       var v = chroma(g.c), vivid = v > 0.085, own = chroma(main.c), close = 0, need, q, a, b;
@@ -354,6 +360,8 @@ var Engine = (function () {
   // Pieces labelled when there were only four styles get their place in the newer ones.
   var FIRST = words('minimal cleangirl oldmoney tailored');
   function upgrade(item) {
+    // The measured shade is kept with the piece, so its color name follows when the reading gets better. Colors chosen by the owner stay.
+    if (item.hex && !/m/.test(item.mine || '')) { item.color = family(item.hex, item.type); if (item.accent === item.color) item.accent = item.ahex = ''; }
     if (item.sv === 2) return item; item.styles = (item.styles || []).concat(suggestStyles(item).filter(function (s) { return FIRST.indexOf(s) < 0; })); item.sv = 2; return item;
   }
 
@@ -387,6 +395,59 @@ var Engine = (function () {
     return s;
   }
 
+  // Shoes that look wrong with a shape, whatever the style. The owner does not want knee-high boots with any jeans.
+  var GYM = 'joggers leggings yogapants bikeshorts unitard', SMART = 'trousers pencilskirt midiskirt eveningdress slipdress bodycon', MISFIT = {
+    tallboots: words('jeans slimjeans skinnyjeans baggyjeans widejeans barreljeans momjeans boyfriendjeans flarejeans bootcutjeans croppedjeans trousers widepants linentrousers chinos cargo leatherpants yogapants capris joggers bikeshorts jumpsuit overalls unitard'),
+    heels: words(GYM + ' cargo'), kittenheels: words(GYM + ' cargo'), heeledsandals: words(GYM + ' cargo'), wedges: words(GYM + ' cargo'),
+    loafers: words('yogapants bikeshorts unitard joggers'), oxfords: words(GYM), maryjanes: words('joggers bikeshorts unitard'), cowboyboots: words(GYM + ' capris'),
+    runners: words(SMART + ' dress dressshorts'), slides: words(SMART + ' dressshorts'), hikingboots: words(SMART + ' dress minidress maxidress maxiskirt miniskirt dressshorts')
+  };
+  function misfit(shoe, legs) { return !!shoe && !!legs && has(MISFIT[shoe.type], legs.type); }
+
+  // ---------- shape and balance ----------
+  // Volume in one half, something closer to the body in the other. Shoes in proportion to the leg. Nothing long under something short.
+  var LOOSE = words('baggyjeans barreljeans boyfriendjeans momjeans widejeans widepants linentrousers cargo joggers maxiskirt'),
+    NEAT = words('cami tank croptop bodysuit corset bandeau halter fineknit turtleneck sheertop sporttop offshoulder longsleeve'), BULKY = words('jumper hoodie sweatshirt'),
+    SLIM = words('skinnyjeans leggings bikeshorts'), TINY = words('croptop bandeau corset bralette sportsbra halter cami'),
+    DAINTY = words('heels kittenheels heeledsandals flats'), CHUNKY = words('platforms combatboots snowboots hikingboots'), SPORTY = words('hightops runners slides platforms'),
+    SMARTLEG = words('trousers widepants linentrousers dressshorts pencilskirt midiskirt'), SHORT = words('bomber denimjacket leatherjacket suedejacket trackjacket puffer windbreaker puffervest');
+  function light(p) { return p.hex ? hexLab(p.hex)[0] : hexLab(color(p.color).hex)[0]; }
+  function isDenim(p) { return /jeans|denim/.test(p.type) && p.color === 'denim'; }
+  function shapeScore(o, ctx) {
+    var s = 0, b = o.bottom, t = o.top, sh = o.shoes, l = o.layer, c = o.coat, jean = b || o.dress, list;
+    if (b && t) {
+      if (has(LOOSE, b.type)) s += has(NEAT, t.type) ? 1.4 : /^(shirt|blouse|polo)$/.test(t.type) ? 1.1 : t.type === 'tee' ? 0.3 : -0.4; // a shirt can be half tucked
+      if (has(SLIM, b.type)) s += has(TINY, t.type) && !l ? -1.2 : has(NEAT, t.type) ? 0 : 0.8;
+      if (b.type === 'linentrousers' && ctx.feels < 15) s -= 4;
+      if (/^(trousers|widepants)$/.test(b.type) && ctx.feels < 24 && has(TINY, t.type) && !l && !c) s -= 1;
+    }
+    if (b && l && has(BULKY, l.type) && has(LOOSE, b.type)) s -= 0.7;
+    if (l && t) {
+      if (has(BULKY, l.type) && /sheertop|corset|bandeau|halter|offshoulder|croptop/.test(t.type)) s -= 2; // hidden, so why wear it
+      if (l.type === 'blazer' && has(NEAT, t.type)) s += 0.6;
+      if (/vest|waistcoat/.test(l.type)) s += /shirt|longsleeve|turtleneck|tee|blouse/.test(t.type) ? 0.8 : -1;
+      if (/overshirt|denimjacket/.test(l.type) && t.type === 'shirt') s -= 1.5;
+    }
+    if (l && c) {
+      if (/blazer|kimono|tunic/.test(l.type) && has(SHORT, c.type)) s -= 8; // the blazer hangs out below
+      if (/denimjacket|leatherjacket|overshirt|bomber|trackjacket|fleece/.test(l.type) && has(SHORT, c.type)) s -= 4;
+      if (has(BULKY, l.type) && /denimjacket|leatherjacket/.test(c.type)) s -= 1.2;
+    }
+    if (c && b && /woolcoat|trench/.test(c.type) && /joggers|bikeshorts|cargo/.test(b.type)) s -= 1;
+    if (sh && jean) {
+      if (/baggyjeans|cargo|boyfriendjeans/.test(jean.type) && has(DAINTY, sh.type)) s -= 1.4;
+      if (jean.type === 'barreljeans' && has(CHUNKY, sh.type)) s -= 1.4;
+      if (jean.type === 'croppedjeans' && /ankleboots|loafers|flats|maryjanes/.test(sh.type)) s += 0.7;
+      if (has(LOOSE, jean.type) && /jeans|cargo/.test(jean.type) && /sneakers|hightops/.test(sh.type)) s += 0.6;
+      if (has(SMARTLEG, jean.type)) s += has(SPORTY, sh.type) ? -3 : /loafers|oxfords|heels|ankleboots|maryjanes|flats|chelseaboots|heeledsandals/.test(sh.type) ? 0.7 : 0;
+    }
+    // Two denim pieces need clearly different washes.
+    list = pieces(o).filter(isDenim); if (list.length > 2) s -= 6; else if (list.length === 2) s -= Math.abs(light(list[0]) - light(list[1])) < 0.17 ? 2.5 : 0.5;
+    // Shoes that repeat a color from the outfit tie it together.
+    if (sh && [t, b, l, c, o.dress].some(function (p) { return p && p.color === sh.color; })) s += 0.6;
+    return s;
+  }
+
   // Which colors go together. Two real colors only pair up when they are listed here; anything else is a clash.
   var FRIENDS = pairs('blue lightblue, lightblue pink, lightblue burgundy, lightblue lilac, lightblue olive, lightblue yellow, lightblue teal, green pink, green sage, green olive, sage pink, sage lilac, sage burgundy, sage olive, olive burgundy, olive orange, olive pink, olive yellow, pink red, pink burgundy, pink hotpink, pink lilac, pink purple, pink teal, red burgundy, lilac purple, orange yellow, orange burgundy');
   // Neutrals that do not go with everything. CLASH is ruled out like two clashing colors, WEAK only loses to a better match.
@@ -414,7 +475,7 @@ var Engine = (function () {
     for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) { d = clash(all[i], all[j]); if (d === 2) bad++; else if (d) weak++; }
     if (accents.length > 2) bad++; // three real colors at once is too much, even when each pair works
     s -= bad * 4 + weak * 0.9;
-    if (count > 4) s -= (count - 4) * 0.8;
+    if (count > 3) s -= (count - 3) * 0.7;
     if (count === 1 && items.length > 2) s -= 0.4;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
     s += Math.min(2, echoes(items).length) * 1.3;
@@ -457,8 +518,10 @@ var Engine = (function () {
     c = colorScore(list);
     s += c.score * 1.3;
     if (c.accents.length > style.accents) s -= (c.accents.length - style.accents) * 0.8;
-    dress = list.map(function (p) { return p.dressy; });
-    s -= Math.max(0, Math.max.apply(null, dress) - Math.min.apply(null, dress) - 1) * 1.4;
+    // A shirt, a blazer or a good coat goes with jeans as well as with dress pants.
+    dress = list.map(function (p) { return p.dressy > 2 && /^(shirt|blazer|loafers|heels|heeledsandals|kittenheels|woolcoat|trench|tallboots)$/.test(p.type) ? 2 : p.dressy; });
+    s -= Math.max(0, Math.max.apply(null, dress) - Math.min.apply(null, dress) - 1) * 2;
+    s += shapeScore(o, ctx);
     return s;
   }
 
@@ -471,13 +534,13 @@ var Engine = (function () {
   function suggest(items, ctx, styleId, opts) {
     opts = opts || {};
     if (styleId === 'auto') return decide(items, ctx, opts);
-    var style = styleById[styleId] || STYLES[0], rand = rng(opts.seed || 1), jitter = opts.jitter == null ? 1.2 : opts.jitter;
+    var style = styleById[styleId] || STYLES[0], rand = rng(opts.seed || 1), jitter = opts.jitter == null ? 1.8 : opts.jitter;
     var now = opts.now || Date.now(), n = opts.count || 3, by = {}, must = null, bases = [], cores = [], full = [], out = [], used = {};
     CATS.forEach(function (c) { by[c.id] = []; });
     items.forEach(function (raw) {
       if ((raw.wash && !opts.ignoreWash && raw.id !== opts.mustId) || !by[raw.cat]) return;
       var t = typeById[raw.type] || {}, p = {
-        id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, accent: raw.accent, pattern: raw.pattern,
+        id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, pattern: raw.pattern,
         warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw
       };
       p._s = styleScore(raw, style) + (rand() - 0.5) * jitter * 2;
@@ -497,8 +560,9 @@ var Engine = (function () {
     function addBase(o) {
       var list = pieces(o), s = 0;
       list.forEach(function (p) { s += p._s; });
-      s = s / list.length * 2 + colorScore(list).score + legScore((o.dress || o.bottom).warmth, ctx.feels);
+      s = s / list.length * 2 + colorScore(list).score + legScore((o.dress || o.bottom).warmth, ctx.feels) + shapeScore(o, ctx);
       if (hot(ctx)) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 1.8;
+      if (must && misfit(must, o.dress || o.bottom)) s -= 30; // building around these shoes: start from clothes that suit them
       bases.push({ o: o, score: s });
     }
     by.top.forEach(function (t) { by.bottom.forEach(function (b) { addBase({ top: t, bottom: b }); }); });
@@ -531,29 +595,29 @@ var Engine = (function () {
     }).slice(0, 60);
 
     cores.forEach(function (c) {
-      var shoes = by.shoes.length ? by.shoes : [null], top = null;
+      var legs = c.o.dress || c.o.bottom, shoes = by.shoes.filter(function (sh) { return sh === must || !misfit(sh, legs); }), top = null; if (!shoes.length) shoes = [null];
       shoes.forEach(function (sh) {
         var o = { top: c.o.top, bottom: c.o.bottom, dress: c.o.dress, layer: c.o.layer, coat: c.o.coat, shoes: sh };
-        var s = scoreCore(o, ctx, style) + (sh ? shoeScore(sh, ctx) : 0);
+        var s = scoreCore(o, ctx, style) + (sh ? shoeScore(sh, ctx) - (misfit(sh, legs) ? 12 : 0) : by.shoes.length ? -12 : 0);
         if (!top || s > top.score) top = { o: o, score: s };
       });
-      top.bad = colorScore(pieces(top.o)).bad; full.push(top);
+      top.bad = colorScore(pieces(top.o)).bad; top.odd = misfit(top.o.shoes, legs) || !top.o.shoes && by.shoes.length > 0; full.push(top);
     });
 
     if (opts.avoid) full = full.filter(function (f) { return opts.avoid.indexOf(mixKey(pieces(f.o))) < 0; });
     while (out.length < n && full.length) {
       full.forEach(function (f) {
-        f.adj = f.score - f.bad * 12;
+        f.adj = f.score - f.bad * 12 - (f.odd ? 12 : 0);
         pieces(f.o).forEach(function (p) {
           if (used[p.id] && p !== must) f.adj -= used[p.id] * (p.cat === 'shoes' || p.cat === 'coat' ? 0.8 : p.cat === 'dress' ? 6 : 3);
         });
       });
       full.sort(function (a, b) { return b.adj - a.adj; });
       var pick = full.shift();
-      if (pick.bad && out.length) break; // fewer looks are better than one with clashing colors
+      if ((pick.bad || pick.odd) && out.length) break; // fewer looks are better than one with clashing colors
       pieces(pick.o).forEach(function (p) { used[p.id] = (used[p.id] || 0) + 1; });
       finish(pick.o, by, ctx, must);
-      out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, bad: pick.bad, reasons: reasons(pick.o, ctx, style) });
+      out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, bad: pick.bad || pick.odd, reasons: reasons(pick.o, ctx, style, pick.odd) });
     }
     return { outfits: out, missing: missing };
   }
@@ -605,7 +669,7 @@ var Engine = (function () {
 
   function lower(id) { return color(id).name.toLowerCase(); }
 
-  function reasons(o, ctx, style) {
+  function reasons(o, ctx, style, odd) {
     var r = [], c = colorScore(pieces(o)), d = upperWarmth(o) - warmthTarget(ctx.feels), t = Math.round(ctx.feels), names, warm;
     if (c.accents.length === 0) {
       names = Object.keys(c.ids).slice(0, 3).map(lower);
@@ -614,6 +678,8 @@ var Engine = (function () {
     else if (!c.bad) r.push(cap(lower(c.accents[0].id)) + ' and ' + lower(c.accents[1].id) + ' go well together.');
     if (c.bad) r.push('The colors are not a great match, but there is nothing better for this weather in your wardrobe yet.');
     echoes(pieces(o)).slice(0, 1).forEach(function (e) { r.push('The ' + lower(e.id) + ' in the ' + typeById[e.a.type].name.toLowerCase() + ' picks up the ' + lower(e.id) + ' in the ' + typeById[e.b.type].name.toLowerCase() + '.'); });
+    if (odd) r.push(o.shoes ? 'These shoes are not made for this shape, but nothing in your wardrobe suits them better yet.' : 'None of your shoes that are free suit this one, so the shoes are left out.');
+    if (o.bottom && o.top && has(LOOSE, o.bottom.type) && has(NEAT, o.top.type)) r.push('A closer-fitting top balances the loose ' + (/skirt/.test(o.bottom.type) ? 'skirt.' : /jeans/.test(o.bottom.type) ? 'jeans.' : 'pants.'));
     if (c.patterned === 1) r.push('One pattern, so everything else stays plain.');
     if (d < -2.2) { warm = 'light'; r.push('A little light for this weather, so add something warm underneath.'); }
     else if (d > 2.2) { warm = 'warm'; r.push('This may feel warm, so be ready to take a layer off.'); }
@@ -627,7 +693,7 @@ var Engine = (function () {
   return {
     COLORS: COLORS, CATS: CATS, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
-    readColors: readColors, family: family, echoes: echoes, clash: clash,
+    readColors: readColors, family: family, echoes: echoes, clash: clash, shapeScore: shapeScore, misfit: misfit, MISFIT: MISFIT,
     styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey
   };
 })();
