@@ -18,7 +18,7 @@
   function btn(act, label, cls, arg) { return '<button type="button" class="' + (cls || 'btn') + '" data-act="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + '>' + label + '</button>'; }
   function chip(act, arg, label, on) { return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-act="' + act + '" data-arg="' + esc(arg) + '">' + label + '</button>'; }
   function head(a, b) { return '<h1>' + a + (b ? '<br><i>' + b + '.</i>' : '') + '</h1>'; }
-  function title(i) { return i.name || (Engine.color(i.color).name + ' ' + Engine.type(i.type).name.toLowerCase()); }
+  function title(i) { return i.name || (Engine.color(i.color).name + ' ' + (i.rise ? i.rise + ' rise ' : '') + Engine.type(i.type).name.toLowerCase()); }
   // Only real pictures. A piece without one is a plain color card, never a drawing.
   function pic(i) {
     if (i.photo) return '<img' + (i.cut ? ' class="cut"' : '') + ' src="' + i.photo + '" alt="">';
@@ -135,7 +135,7 @@
   // ---------- wardrobe ----------
   function match(i) {
     if (S.filter === 'wash' ? !i.wash : S.filter !== 'all' && i.cat !== S.filter) return false;
-    return !S.q || [title(i), i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
+    return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
   }
   function grid() {
     var l = S.items.filter(match).sort(function (a, b) { return b.added - a.added; });
@@ -317,8 +317,8 @@
   }
 
   // ---------- add and edit ----------
-  function blank(type) { var t = Engine.type(type || 'tee'); return { id: uid('i'), name: '', brand: '', size: '', notes: '', link: '', price: 0, bought: '', cat: t.cat, type: t.id, color: 'white', pattern: 'solid', warmth: t.warmth, dressy: t.dressy, rain: t.rain, sv: 2, lab: 0, styles: [], wash: false, fav: false, photo: '', ratio: 1, cut: false, on: null, added: Date.now(), worn: 0, lastWorn: 0, since: 0, after: Track.washAfter(t.id) }; }
-  function shape(d, id) { var t = Engine.type(id); if (d.cat !== t.cat) d.on = null; d.type = t.id; d.cat = t.cat; d.warmth = t.warmth; d.dressy = t.dressy; d.rain = t.rain; d.after = Track.washAfter(t.id); }
+  function blank(type) { var t = Engine.type(type || 'tee'); return { id: uid('i'), name: '', brand: '', size: '', notes: '', link: '', price: 0, bought: '', cat: t.cat, type: t.id, color: 'white', pattern: 'solid', warmth: t.warmth, dressy: t.dressy, rain: t.rain, rise: '', sv: 2, lab: 0, styles: [], wash: false, fav: false, photo: '', ratio: 1, cut: false, on: null, added: Date.now(), worn: 0, lastWorn: 0, since: 0, after: Track.washAfter(t.id) }; }
+  function shape(d, id) { var t = Engine.type(id); if (d.cat !== t.cat) { d.on = null; d.rise = ''; } d.type = t.id; d.cat = t.cat; d.warmth = t.warmth; d.dressy = t.dressy; d.rain = t.rain; d.after = Track.washAfter(t.id); }
   function setType(id) { shape(S.draft, id); auto(); }
   function auto() { if (!S.touched) S.draft.styles = Engine.suggestStyles(S.draft, S.seen && S.seen.extra); }
   // Everything the photo reader can tell about a piece.
@@ -351,8 +351,9 @@
       (d.photo ? btn('photo-edit', 'Edit photo', 'btn ghost') : '') +
       '<p class="soft"><b>From a shop:</b> touch and hold the product picture in Safari, tap Copy, then tap Paste here. Pick the picture without a model.</p><p class="soft"><b>From an iPhone:</b> touch and hold the piece in your photo, tap Copy Subject, then send it to this iPad.</p></div>' +
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
-      '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
+      '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type, rise: d.rise })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
       readBox() + '<label>What is it?</label><div class="chips">' + Engine.CATS.map(function (c) { return chip('cat', c.id, c.name, d.cat === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return t.cat === d.cat; }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
+      (d.cat === 'bottom' ? '<label>Rise</label><div class="chips">' + Engine.RISES.map(function (x) { return chip('rise', x.id, x.name, d.rise === x.id); }).join('') + '</div>' : '') +
       '<label>Main color for matching: ' + Engine.color(d.color).name + (S.guessed ? ' (a guess, check it)' : '') + '</label><div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + (c.id === d.color ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="color" data-arg="' + c.id + '"></button>'; }).join('') + '</div>' +
       '<label>Pattern</label><div class="chips">' + Engine.PATTERNS.map(function (p) { return chip('pattern', p.id, p.name, d.pattern === p.id); }).join('') + '</div>' +
       '<label>Works for these styles</label><div class="chips">' + Engine.STYLES.map(function (s) { return chip('tag', s.id, s.name, d.styles.indexOf(s.id) >= 0); }).join('') + '</div>' +
@@ -480,7 +481,7 @@
     Products.lookup(url, function (e, p) {
       if (S.draft !== d) return; S.busy = '';
       if (e) { render(true); return toast(e.message); }
-      if (p.type) { setType(p.type); S.typed = true; } if (p.brand) d.brand = p.brand; if (p.name) d.name = p.name; if (p.color) { d.color = p.color; S.guessed = true; } auto();
+      if (p.type) { setType(p.type); S.typed = true; } if (p.rise && S.draft.cat === 'bottom') S.draft.rise = p.rise; if (p.brand) d.brand = p.brand; if (p.name) d.name = p.name; if (p.color) { d.color = p.color; S.guessed = true; } auto();
       if (p.blob) loadPhoto(p.blob, !!p.color); else { render(true); toast('Details filled in, but there was no picture. Copy it from the shop and tap Paste.'); }
     });
   }
@@ -613,6 +614,7 @@
     look: function () { look(true); }, 'label-all': labelAll,
     type: function (a) { S.typed = true; S.draft.lab = 1; setType(a); render(true); },
     color: function (a) { S.draft.color = a; S.guessed = false; auto(); render(true); }, pattern: function (a) { S.patted = true; S.draft.pattern = a; auto(); render(true); },
+    rise: function (a) { S.draft.rise = S.draft.rise === a ? '' : a; render(true); },
     warmth: function (a) { S.draft.warmth = +a; render(true); }, dressy: function (a) { S.draft.dressy = +a; auto(); render(true); },
     rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = !S.draft.wash; if (!S.draft.wash) S.draft.since = 0; render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
     tag: function (a) { var l = S.draft.styles, i = l.indexOf(a); S.touched = true; if (i < 0) l.push(a); else l.splice(i, 1); render(true); },
@@ -680,7 +682,7 @@
     if (t.id === 'restore' && t.files.length) return restore(Array.prototype.slice.call(t.files));
     if (t.id === 'photo' && t.files[0]) return loadPhoto(t.files[0]);
     // A typed product name also says what the piece is.
-    if (t.id === 'f-name' && S.draft && S.isNew && !S.typed) { var g = Products.guess(t.value).type; if (g && g !== S.draft.type) setTimeout(function () { if (S.draft && !S.typed) { setType(g); render(true); } }, 250); }
+    if (t.id === 'f-name' && S.draft && S.isNew && !S.typed) { var g = Products.guess(t.value); if (g.type && (g.type !== S.draft.type || g.rise)) setTimeout(function () { if (S.draft && !S.typed) { if (g.type !== S.draft.type) setType(g.type); if (g.rise && S.draft.cat === 'bottom') S.draft.rise = g.rise; render(true); } }, 250); }
     if (t.id === 'strength' && S.draft) slide(+t.value, true);
     if (t.getAttribute('data-look') && S.draft) lookSlide(t.getAttribute('data-look'), +t.value, true);
   });

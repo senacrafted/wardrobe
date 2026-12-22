@@ -142,7 +142,7 @@ var Sync = (function () {
   }
   function start(rows, h) {
     hooks = h; rows.forEach(function (r) { if (r.k === 'sync') st = r.v; else if (r.k.charAt(0) === '~') dirty[r.k.slice(1)] = r.v; });
-    st = st || { key: '', base: {}, head: '', at: 0 }; if (st.ver !== 2) { st.ver = 2; st.head = ''; } run(); // a new app version looks at everything once more
+    st = st || { key: '', base: {}, head: '', at: 0 }; var ver = 't' + Engine.TYPES.length; if (st.ver !== ver) { st.ver = ver; st.head = ''; } run(); // a new app version looks at everything once more
     window.addEventListener('online', function () { run(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) run(); });
     setInterval(function () { if (!document.hidden) run(); }, 60000);
   }

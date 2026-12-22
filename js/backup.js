@@ -67,7 +67,7 @@ var Backup = (function () {
       id: id(r.id), name: str(r.name, 80), brand: str(r.brand, 60), size: str(r.size, 30), notes: str(r.notes, 300), cat: t.cat, type: t.id,
       color: Engine.color(r.color).id, pattern: Engine.PATTERNS.some(function (p) { return p.id === r.pattern; }) ? r.pattern : 'solid',
       warmth: Math.round(num(r.warmth, 1, 5, t.warmth)), dressy: Math.round(num(r.dressy, 1, 3, t.dressy)), rain: !!r.rain, wash: !!r.wash, fav: !!r.fav, sample: !!r.sample,
-      sv: r.sv === 2 ? 2 : 0, lab: r.lab ? 1 : 0, styles: Array.isArray(r.styles) ? r.styles.filter(function (s) { return known.indexOf(s) >= 0; }) : [],
+      rise: t.cat === 'bottom' && /^(low|mid|high)$/.test(r.rise) ? r.rise : '', sv: r.sv === 2 ? 2 : 0, lab: r.lab ? 1 : 0, styles: Array.isArray(r.styles) ? r.styles.filter(function (s) { return known.indexOf(s) >= 0; }) : [],
       photo: img(r.photo), ratio: num(r.ratio, 0.05, 20, 1), cut: !!r.cut, on: r.on ? { x: num(r.on.x, -50, 150, 50), y: num(r.on.y, -50, 150, 20), h: num(r.on.h, 2, 150, 30) } : null,
       price: num(r.price, 0, 1e7, 0), bought: Track.isKey(r.bought) ? r.bought : '', link: /^https?:\/\//.test(r.link || '') ? str(r.link, 1000) : '', since: num(r.since, 0, 1e5, 0), after: Math.round(num(r.after, 0, 99, Track.washAfter(t.id))),
       added: num(r.added, 0, 1e14, 0), worn: num(r.worn, 0, 1e6, 0), lastWorn: num(r.lastWorn, 0, 1e14, 0)

@@ -13,7 +13,7 @@ var Products = (function () {
     [/corset|bustier/, 'corset'], [/bandeau|tube top/, 'bandeau'], [/halter/, 'halter'], [/off[- ]?(the[- ])?shoulder/, 'offshoulder'], [/(mesh|sheer) .*top/, 'sheertop'], [/camisole|\bcami\b/, 'cami'], [/crop(ped)? (top|tee|t-shirt|tank)/, 'croptop'], [/(workout|training|running|gym|sports?) (top|tee|t-shirt|tank|shirt)/, 'sporttop'], [/\btank/, 'tank'], [/t-?shirt|\btees?\b/, 'tee'], [/\bpolo\b/, 'polo'], [/tunic/, 'tunic'],
     [/sweater|jumper|pullover/, 'jumper'], [/\bcoat\b/, 'woolcoat'],
     [/(denim|jean) shorts|jorts/, 'denimshorts'], [/(bike|biker|cycling) shorts/, 'bikeshorts'], [/(tailored|dress|linen) shorts/, 'dressshorts'], [/skort|tennis skirt|pleated mini/, 'skort'], [/denim .*skirt|jean skirt/, 'denimskirt'], [/pencil skirt/, 'pencilskirt'], [/maxi ?skirt|long skirt/, 'maxiskirt'], [/mini ?skirt|short skirt/, 'miniskirt'], [/skirt/, 'midiskirt'],
-    [/skinny .*jeans?\b/, 'skinnyjeans'], [/(flare|flared|boot ?cut) .*jeans?\b/, 'flarejeans'], [/(wide|baggy|loose|barrel|balloon) .*jeans?\b/, 'widejeans'], [/\bjeans?\b/, 'jeans'],
+    [/\b(skinny)\b.*jeans?\b|\bjeans?\b.*\b(skinny)\b(?! jacket)/, 'skinnyjeans'], [/\b(slim|cigarette|tapered)\b.*jeans?\b|\bjeans?\b.*\b(slim|cigarette|tapered)\b(?! jacket)/, 'slimjeans'], [/\b(boot ?cut)\b.*jeans?\b|\bjeans?\b.*\b(boot ?cut)\b(?! jacket)/, 'bootcutjeans'], [/\b(flared?|bell[- ]?bottom)\b.*jeans?\b|\bjeans?\b.*\b(flared?|bell[- ]?bottom)\b(?! jacket)/, 'flarejeans'], [/\b(barrel|balloon|horseshoe)\b.*jeans?\b|\bjeans?\b.*\b(barrel|balloon|horseshoe)\b(?! jacket)/, 'barreljeans'], [/\b(baggy|loose|puddle|skater)\b.*jeans?\b|\bjeans?\b.*\b(baggy|loose|puddle|skater)\b(?! jacket)/, 'baggyjeans'], [/\b(wide|palazzo)\b.*jeans?\b|\bjeans?\b.*\b(wide|palazzo)\b(?! jacket)/, 'widejeans'], [/\b(mom)\b.*jeans?\b|\bjeans?\b.*\b(mom)\b(?! jacket)/, 'momjeans'], [/\b(boyfriend|girlfriend|relaxed)\b.*jeans?\b|\bjeans?\b.*\b(boyfriend|girlfriend|relaxed)\b(?! jacket)/, 'boyfriendjeans'], [/\b(cropped|ankle)\b.*jeans?\b|\bjeans?\b.*\b(cropped|ankle)\b(?! jacket)/, 'croppedjeans'], [/\bjeans?\b/, 'jeans'],
     [/(flare|flared) .*legging|yoga pants?/, 'yogapants'], [/capri/, 'capris'], [/legging/, 'leggings'], [/jogger|sweat ?pant|track ?pant/, 'joggers'], [/cargo/, 'cargo'], [/leather (pant|trouser|legging)/, 'leatherpants'], [/chino/, 'chinos'], [/linen (trouser|pant)|linen.* pants?\b/, 'linentrousers'], [/\bshorts\b/, 'shorts'], [/(wide|palazzo) .*(trouser|pant)/, 'widepants'], [/trouser|\bpants?\b|slacks/, 'trousers'],
     [/blouse/, 'blouse'], [/long[- ]sleeve/, 'longsleeve'],
     [/high[- ]?tops?\b/, 'hightops'], [/running shoe|\brunners?\b/, 'runners'], [/sneaker|trainer/, 'sneakers'], [/loafer|penny/, 'loafers'], [/oxfords\b|brogue|oxford shoe/, 'oxfords'], [/mary ?jane/, 'maryjanes'], [/ballet|\bflats\b|ballerina/, 'flats'], [/wedge/, 'wedges'], [/kitten/, 'kittenheels'], [/(heel|heeled|strappy) .*sandal/, 'heeledsandals'], [/flip[- ]?flops?|\bslides?\b/, 'slides'], [/\bmules?\b|\bclogs?\b|birkenstock boston/, 'mules'], [/sandal/, 'sandals'],
@@ -23,8 +23,9 @@ var Products = (function () {
     [/shirt/, 'shirt'], [/knit/, 'fineknit']
   ];
   var COLORS = [[/off[- ]?white|cream|ivory|ecru/, 'cream'], [/light blue|sky blue/, 'lightblue'], [/navy/, 'navy'], [/black/, 'black'], [/white/, 'white'], [/beige|sand|stone|oat/, 'beige'], [/camel|\btan\b/, 'camel'], [/burgundy|bordeaux/, 'burgundy'], [/brown|chocolate/, 'brown'], [/charcoal|dark gr[ae]y/, 'grey'], [/gr[ae]y/, 'lightgrey'], [/olive|khaki/, 'olive'], [/sage/, 'sage'], [/green/, 'green'], [/pink/, 'pink'], [/lilac|lavender/, 'lilac'], [/purple/, 'purple'], [/yellow/, 'yellow'], [/orange/, 'orange'], [/\bred\b/, 'red'], [/blue/, 'blue'], [/gold/, 'gold'], [/silver/, 'silver']];
+  var RISES = [[/\b(super |ultra )?low[- ]?(rise|waist)/, 'low'], [/\b(super |ultra )?high[- ]?(rise|waist)/, 'high'], [/\bmid[- ]?(rise|waist)/, 'mid']];
   function first(list, s) { for (var i = 0; i < list.length; i++) if (list[i][0].test(s)) return list[i][1]; return null; }
-  function guess(name) { var s = String(name || '').toLowerCase(); return { type: first(TYPES, s), color: first(COLORS, s) }; }
+  function guess(name) { var s = String(name || '').toLowerCase(); return { type: first(TYPES, s), color: first(COLORS, s), rise: first(RISES, s) || '' }; }
   function link(s) { var m = /https?:\/\/[^\s<>"']+/i.exec(String(s || '')); return m ? m[0].slice(0, 1000) : ''; }
   function tidy(title, brand) {
     var t = String(title || '').split(/\s[|–—]\s|\s-\s(?=[^-]*$)/)[0].replace(/\s+/g, ' ').trim();
@@ -47,7 +48,7 @@ var Products = (function () {
       try { j = JSON.parse(x.responseText); } catch (err) { j = {}; }
       d = j.data || {};
       if (j.status !== 'success' || !d.title || /not found|\b404\b|access denied|captcha|robot/i.test(d.title)) return cb(new Error('This shop does not let the app read that page.' + help));
-      var brand = String(d.publisher || '').slice(0, 60), g = guess(d.title), r = { brand: brand, name: tidy(d.title, brand), type: g.type, color: g.color, blob: null };
+      var brand = String(d.publisher || '').slice(0, 60), g = guess(d.title), r = { brand: brand, name: tidy(d.title, brand), type: g.type, color: g.color, rise: g.rise, blob: null };
       if (!d.image || !d.image.url) return cb(null, r);
       picture(d.image.url, function (e2, b) { if (!e2) r.blob = b; cb(null, r); });
     });
