@@ -106,5 +106,6 @@ var Backup = (function () {
     };
     if (pic) r.readAsDataURL(file); else r.readAsText(file);
   }
-  return { wrap: wrap, file: file, parts: parts, toPicture: toPicture, read: read, parse: parse };
+  function clean(kind, v) { return { item: cleanItem, look: cleanLook, day: cleanDay, trip: cleanTrip }[kind](v); }
+  return { clean: clean, wrap: wrap, file: file, parts: parts, toPicture: toPicture, read: read, parse: parse };
 })();

@@ -74,12 +74,14 @@ input[type=text] { width: 100%; padding: 12px 14px; border: 1px solid #aab5af; b
   body { padding-left: 164px; } #main { padding-top: 24px; } .stick { top: 12px; } #toast { bottom: 30px; }
 }
 /* real photos and color cards */
+.slide { margin: 6px 0 16px; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #1f4a3a; } .ends { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 14px; color: #55625b; }
+.shot .ph { background-color: #fff; }
 .nopic { display: block; width: 100%; height: 100%; border-radius: 5px; padding: 12%; font-size: 15px; line-height: 1.25; border: 1px solid rgba(20,28,40,.12); overflow: hidden; }
 .nopic small { display: block; color: inherit; font-size: 12px; } .nopic.plain { border: 1px dashed #aab5af; }
 .mini .nopic, .looks .nopic, .strip .nopic, .thumb .nopic { font-size: 0; padding: 0; } .mini .nopic small, .looks .nopic small, .strip .nopic small, .thumb .nopic small { display: none; }
 .ph { background: #fff; border: 1px solid #e6e9e7; } .shot .big { height: 380px; }
 .wide { display: block; width: 100%; text-align: center; margin-bottom: 14px; } .two.even { margin-bottom: 12px; } #trace { display: block; touch-action: none; max-width: 100%; border: 1px solid #dfe3e1; }
-.tight { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; margin-top: 0; } .tight input[type=text] { width: 100%; } .tight .btn { white-space: nowrap; margin-right: 0; }
+.tight { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; margin-top: 0; } .tight input[type=text] { width: 100%; } .tight .btn { white-space: nowrap; margin: 0 0 0 10px; } .tight input[type=text] { margin-right: 0; }
 input[type=date] { width: 100%; padding: 11px 12px; border: 1px solid #aab5af; border-radius: 6px; background: #fff; min-height: 48px; -webkit-appearance: none; }
 .even > div, .three > div { -webkit-flex: 1 1 0 !important; flex: 1 1 0 !important; min-width: 0; margin-right: 14px; } .even > div:last-child, .three > div:last-child { margin-right: 0; }
 .days, .strip { white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 8px; }

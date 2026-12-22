@@ -52,6 +52,13 @@ ok(Products.tidy('Unisex Crew Neck T-Shirt | UNIQLO US', 'UNIQLO') === 'Unisex C
 var rt = Backup.parse(Backup.wrap([it], { looks: [], days: [{ id: 'd1', date: '2026-12-20', items: ['j'], done: true }], trips: [{ id: 't1', name: 'Paris', days: [{ date: '2027-01-02', items: ['j'] }], packed: { j: true } }] }));
 ok(rt.items[0].price === 90 && rt.items[0].after === 2 && rt.days.length === 1 && rt.trips[0].packed.j, 'backup keeps tracking'); ok(Backup.parse('{"app":"wardrobe","items":[{"id":"a","type":"tee","link":"javascript:x"}]}').items[0].link === '', 'unsafe link dropped');
 [['1.234,50', 1234.5], ['1,234.50', 1234.5], ['1,234', 1234], ['$45', 45], ['19,9', 19.9], ['0.99', 0.99], ['', 0], [45.5, 45.5]].forEach(function (q) { ok(Track.price(q[0]) === q[1], 'price ' + q[0] + ' -> ' + Track.price(q[0])); });
+// syncing decisions
+var location = { hostname: 'x.github.io' }; load('site/js/sync.js');
+function pl(l, r, b, c) { var p = Sync.plan(l, r, b, c); return Object.keys(p).filter(function (k) { return p[k].length; }).map(function (k) { return k + ':' + p[k].join(); }).join(' '); }
+[[{ a: 1 }, {}, {}, {}, 'up:a', 'new here'], [{}, { a: 's' }, {}, {}, 'down:a', 'new there'], [{ a: 1 }, { a: 's' }, { a: 's' }, {}, '', 'same'], [{ a: 1 }, { a: 's' }, { a: 's' }, { a: 5 }, 'up:a', 'edited here'], [{ a: 1 }, { a: 't' }, { a: 's' }, {}, 'down:a', 'edited there'],
+ [{}, { a: 's' }, { a: 's' }, { a: 5 }, 'del:a', 'deleted here'], [{ a: 1 }, {}, { a: 's' }, {}, 'drop:a', 'deleted there'], [{ a: 1 }, { a: 't' }, { a: 's' }, { a: 5 }, 'both:a', 'edited on both'], [{ a: 1 }, {}, { a: 's' }, { a: 5 }, 'up:a', 'edited here, deleted there'], [{}, { a: 't' }, { a: 's' }, { a: 5 }, 'down:a', 'deleted here, edited there'], [{}, {}, { a: 's' }, { a: 5 }, 'clear:a', 'deleted on both'], [{ a: 1 }, { a: 's' }, {}, {}, 'both:a', 'on both before first sync']
+].forEach(function (q) { ok(pl(q[0], q[1], q[2], q[3]) === q[4], 'sync ' + q[5] + ' -> ' + pl(q[0], q[1], q[2], q[3])); });
+ok(Sync.hash('abc') !== Sync.hash('abd') && /^\w+$/.test(Sync.hash('')), 'photo hash');
 var big = []; for (var i = 0; i < 12; i++) Samples.forEach(function (s) { var c = JSON.parse(JSON.stringify(s)); c.id += '-' + i; big.push(c); });
 var t0 = Date.now(); Engine.suggest(big, cx(12), 'minimal', { seed: 1 }); print(big.length + ' items: ' + (Date.now() - t0) + ' ms on this Mac');
 [[2, {}, 'tailored'], [14, { rain: true }, 'oldmoney'], [27, { sunny: true }, 'cleangirl'], [19, {}, 'minimal']].forEach(function (q) {

@@ -28,3 +28,4 @@ Tests, using the JavaScript engine built into macOS:
 - Days worn or planned, trips, prices and wash counts are stored on the device and included in backups.
 - Product links are read through microlink.io (small free allowance, blocked by some shops). Pasting the shop's picture always works as the alternative.
 - `js/track.js` holds dates, wash rules and statistics. `js/products.js` holds link lookup.
+- `js/sync.js` keeps devices the same through the private `wardrobe-data` project, using a key typed into each device. `js/cut.js` removes photo backgrounds on the device.
