@@ -120,4 +120,7 @@ function sc(o) { for (var k in o) o[k] = pc(k, o[k][0], o[k][1]); return Engine.
 ok(sc({ bottom: ['baggyjeans', 'denim'], top: ['tank', 'white'] }) > sc({ bottom: ['baggyjeans', 'denim'], top: ['tunic', 'white'] }) + 1, 'loose jeans want a closer top');
 ok(sc({ bottom: ['trousers', 'black'], top: ['shirt', 'white'], shoes: ['loafers', 'black'] }) > sc({ bottom: ['trousers', 'black'], top: ['shirt', 'white'], shoes: ['hightops', 'black'] }) + 2, 'dress pants want smarter shoes');
 ok(sc({ bottom: ['jeans', 'denim'], top: ['tank', 'white'], layer: ['blazer', 'grey'], coat: ['puffer', 'black'] }) < -5, 'no blazer under a short jacket');
+var tagged = [pc('n1', 'bodysuit', 'black'), pc('n2', 'cami', 'white'), pc('n3', 'trousers', 'black'), pc('n4', 'heeledsandals', 'black'), pc('n5', 'ankleboots', 'black'), pc('n6', 'blazer', 'midgrey'), pc('n7', 'woolcoat', 'midgrey')], daily = [pc('d1', 'tee', 'white'), pc('d2', 'baggyjeans', 'denim'), pc('d3', 'hightops', 'white'), pc('d4', 'overshirt', 'green'), pc('d5', 'jumper', 'cream'), pc('d6', 'puffer', 'black'), pc('d7', 'cargo', 'olive')];
+tagged.forEach(function (i) { i.styles = ['nightout']; }); daily.forEach(function (i) { i.styles = ['casual', 'streetwear']; });
+[4, 12, 20].forEach(function (f) { for (var q = 1; q < 15; q++) { var o = Engine.suggest(tagged.concat(daily), cx(f), 'nightout', { seed: q * 31 }).outfits[0]; ok(o.items.every(function (i) { return i.styles[0] === 'nightout'; }), 'night out ' + f + ' uses ' + types(o)); } });
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');
