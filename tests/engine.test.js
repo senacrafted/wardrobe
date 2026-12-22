@@ -59,6 +59,10 @@ function pl(l, r, b, c) { var p = Sync.plan(l, r, b, c); return Object.keys(p).f
  [{}, { a: 's' }, { a: 's' }, { a: 5 }, 'del:a', 'deleted here'], [{ a: 1 }, {}, { a: 's' }, {}, 'drop:a', 'deleted there'], [{ a: 1 }, { a: 't' }, { a: 's' }, { a: 5 }, 'both:a', 'edited on both'], [{ a: 1 }, {}, { a: 's' }, { a: 5 }, 'up:a', 'edited here, deleted there'], [{}, { a: 't' }, { a: 's' }, { a: 5 }, 'down:a', 'deleted here, edited there'], [{}, {}, { a: 's' }, { a: 5 }, 'clear:a', 'deleted on both'], [{ a: 1 }, { a: 's' }, {}, {}, 'both:a', 'on both before first sync']
 ].forEach(function (q) { ok(pl(q[0], q[1], q[2], q[3]) === q[4], 'sync ' + q[5] + ' -> ' + pl(q[0], q[1], q[2], q[3])); });
 ok(Sync.hash('abc') !== Sync.hash('abd') && /^\w+$/.test(Sync.hash('')), 'photo hash');
+load('site/js/photo.js');
+function tn(p, a) { var d = Uint8ClampedArray.from(p.concat(255)); Photo.tune(d, a); return Array.prototype.slice.call(d, 0, 3); }
+ok(tn([10, 120, 200], {}).join() === '10,120,200', 'no change leaves colors alone'); ok(tn([0, 0, 0], { bright: 100 }).join() === '0,0,0' && tn([255, 255, 255], { bright: -100 }).join() === '255,255,255', 'black and white hold'); ok(tn([90, 90, 90], { bright: 40 })[0] > 90 && tn([90, 90, 90], { bright: -40 })[0] < 90, 'brightness');
+ok(new Set(tn([200, 60, 60], { sat: -100 })).size === 1, 'saturation off is grey'); ok(tn([200, 200, 200], { contrast: 50 })[0] > 200 && tn([60, 60, 60], { contrast: 50 })[0] < 60, 'contrast'); ok(tn([120, 120, 120], { warm: 50 })[0] > tn([120, 120, 120], { warm: 50 })[2], 'warmth');
 var big = []; for (var i = 0; i < 12; i++) Samples.forEach(function (s) { var c = JSON.parse(JSON.stringify(s)); c.id += '-' + i; big.push(c); });
 var t0 = Date.now(); Engine.suggest(big, cx(12), 'minimal', { seed: 1 }); print(big.length + ' items: ' + (Date.now() - t0) + ' ms on this Mac');
 [[2, {}, 'tailored'], [14, { rain: true }, 'oldmoney'], [27, { sunny: true }, 'cleangirl'], [19, {}, 'minimal']].forEach(function (q) {
