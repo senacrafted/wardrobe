@@ -6,7 +6,7 @@
     set: { style: 'minimal', place: null, unit: 'c', cur: '$', nope: [], manual: null, lastBackup: 0 }, wx: null, wxErr: '', wxBusy: false,
     date: Track.key(new Date()), seed: Date.now() % 1e6, pick: 0, result: null, must: null,
     filter: 'all', q: '', draft: null, isNew: false, places: null, pics: null, lookId: null, room: {}, roomCat: 'top',
-    month: null, calDay: null, tripId: null, trip: null, trace: null, busy: ''
+    month: null, calDay: null, tripId: null, trip: null, trace: null, cropping: null, look: {}, busy: ''
   };
   var main = document.getElementById('main'), nav = document.getElementById('nav'), toastEl = document.getElementById('toast'), toastT;
 
@@ -294,11 +294,12 @@
   function field(k, label, ph, extra) { var v = S.draft[k]; return '<div><label for="f-' + k + '">' + label + '</label><input id="f-' + k + '" data-f="' + k + '" ' + (extra || 'type="text" autocorrect="off"') + ' placeholder="' + esc(ph || '') + '" value="' + esc(v || '') + '"></div>'; }
   function edit() {
     var d = S.draft, w = ['Very light', 'Light', 'Medium', 'Warm', 'Very warm'];
+    if (S.cropping) return '<header class="top"><h1>Crop</h1></header><p>Drag the corners or edges. Drag inside the box to move it.</p><canvas id="crop"></canvas><div class="row">' + btn('crop-ok', 'Done') + btn('crop-all', 'Whole photo', 'btn ghost') + btn('crop-off', 'Cancel', 'btn ghost') + '</div>';
     if (S.trace) return '<header class="top"><h1>Circle the piece</h1></header><p>Draw a loose loop around the piece with your finger, in one go. The app finds the exact edge inside it.</p><canvas id="trace"></canvas><div class="row">' + btn('trace-off', 'Cancel', 'btn ghost') + '</div>';
     var h = '<header class="top"><h1>' + (S.isNew ? 'Add a piece' : esc(title(d))) + '</h1>' + btn('cancel', 'Close', 'link') + '</header><div class="edit"><div class="shot"><div class="ph big">' + (d.photo ? pic(d) : '<span class="nopic plain">Add a photo<small>or paste the shop\'s picture</small></span>') + '</div>' + (S.busy ? '<p><strong>' + esc(S.busy) + '</strong></p>' : '') +
       '<label class="btn file">' + (d.photo ? 'Change photo' : 'Take or choose a photo') + '<input id="photo" type="file" accept="image/*"></label>' + btn('paste', 'Paste picture or link', 'btn ghost wide') +
-      (d.photo ? '<div class="row mid">' + (S.raw ? chip('cut', '', 'Remove background', d.cut) : '') + (S.raw || !d.cut ? btn('trace', 'Circle it by finger', 'link') : '') + '</div>' : '') +
-      (S.raw && d.photo ? '<div class="slide"><label for="strength">How much background to remove</label><input id="strength" type="range" min="-100" max="100" step="5" value="' + Math.round((S.strength || 0) * 100) + '"><div class="ends"><span>Less</span><span>More, shadows too</span></div></div>' : '') +
+      (d.photo ? '<div class="row mid">' + (S.raw && !S.precut ? chip('cut', '', 'Remove background', d.cut) + btn('trace', 'Circle it by finger', 'link') : '') + (S.raw ? btn('crop', 'Crop', 'link') : '') + '</div>' : '') +
+      (S.raw && d.photo && !S.precut ? '<div class="slide"><label for="strength">How much background to remove</label><input id="strength" type="range" min="-100" max="100" step="5" value="' + Math.round((S.strength || 0) * 100) + '"><div class="ends"><span>Less</span><span>More, shadows too</span></div></div>' : '') + (S.raw && d.photo ? lookBox() : '') +
       '<p class="soft"><b>From a shop:</b> touch and hold the product picture in Safari, tap Copy, then tap Paste here. Pick the picture without a model.</p><p class="soft"><b>From an iPhone:</b> touch and hold the piece in your photo, tap Copy Subject, then send it to this iPad.</p></div>' +
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
@@ -319,15 +320,19 @@
   function render(keep) {
     var y = window.pageYOffset, a = document.activeElement, typing = a && a.tagName === 'INPUT' && a.id ? { id: a.id, v: a.value } : null, el;
     main.innerHTML = S.draft ? edit() : S.tab === 'today' ? today() : S.tab === 'room' ? room() : S.tab === 'wardrobe' ? wardrobe() : S.tab === 'saved' ? saved() : S.tab === 'calendar' ? calendar() : S.tab === 'stats' ? stats() : settings();
-    if (S.trace) startTrace();
+    if (S.trace) startTrace(); if (S.cropping) startCrop();
     nav.style.display = S.draft ? 'none' : ''; document.body.className = S.draft ? 'editing' : '';
     nav.innerHTML = [['today', 'Today'], ['room', 'Dress up'], ['wardrobe', 'Wardrobe'], ['saved', 'Saved'], ['calendar', 'Calendar'], ['stats', 'Stats'], ['settings', 'Settings']].map(function (t) { return '<button type="button" data-act="tab" data-arg="' + t[0] + '"' + (S.tab === t[0] ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
     if (keep && typing && typing.id && (el = document.getElementById(typing.id))) { el.value = typing.v; el.focus(); }
     window.scrollTo(0, keep ? y : 0);
   }
 
-  function open(item, isNew) { S.draft = item; S.isNew = isNew; S.raw = null; S.trace = null; S.busy = ''; S.guessed = false; S.touched = !isNew; S.back = window.pageYOffset; if (isNew) auto(); render(); }
-  function close() { S.draft = null; S.raw = null; S.trace = null; S.busy = ''; render(); window.scrollTo(0, S.back || 0); }
+  function open(item, isNew) {
+    noPhoto(); S.draft = item; S.isNew = isNew; S.trace = null; S.busy = ''; S.guessed = false; S.touched = !isNew; S.back = window.pageYOffset; if (isNew) auto(); render();
+    // A saved photo can be edited too. It is only saved again if something is changed.
+    if (item.photo) Photo.fromData(item.photo, function (c) { if (S.draft !== item || S.full) return; S.full = S.raw = c; S.precut = item.cut; S.base = { cv: c, cut: item.cut }; render(true); });
+  }
+  function close() { noPhoto(); S.draft = null; S.trace = null; S.busy = ''; render(); window.scrollTo(0, S.back || 0); }
 
   function usePhoto(cv, cut, careful) {
     var c = cut ? Photo.cutout(cv, careful && /top|layer|coat|dress/.test(S.draft.cat), S.strength || 0) : null;
@@ -336,21 +341,66 @@
   }
   // The photo follows the slider. Only the picture changes, so the slider is never interrupted.
   var slideT = 0;
-  function slide(v) {
+  function slide(v, end) {
     S.strength = v / 100; clearTimeout(slideT);
     slideT = setTimeout(function () {
-      if (!S.draft || !S.raw) return; var c = S.loop ? Photo.trace(S.raw, S.loop, S.strength) : Photo.cutout(S.raw, false, S.strength || 0.001), im = document.querySelector('.shot .ph img'), chipEl = document.querySelector('.shot [data-act="cut"]');
+      if (!S.draft || !S.raw) return; var c = S.loop ? Photo.trace(S.raw, S.loop, S.strength) : Photo.cutout(S.raw, false, S.strength || 0.001), chipEl = document.querySelector('.shot [data-act="cut"]');
       if (!c) return toast('Nothing would be left. Slide back a little.');
-      take(c, true); if (im) im.src = S.draft.photo; if (chipEl) { chipEl.className = 'chip on'; chipEl.setAttribute('aria-pressed', 'true'); }
-    }, 60);
+      take(c, true); if (chipEl) { chipEl.className = 'chip on'; chipEl.setAttribute('aria-pressed', 'true'); }
+    }, end ? 0 : 60);
   }
-  function take(cv, cut) { var p = Photo.pack(cv, cut), d = S.draft; d.photo = p.photo; d.ratio = p.ratio; d.cut = p.cut; d.on = null; }
+  // ---------- photo editing ----------
+  // full: the whole photo. rect: the part kept by cropping. raw: that part. base: raw with its background removed or not.
+  // Color changes are always made from base, so moving a slider back and forth never wears the photo out.
+  var LOOKS = [['bright', 'Brightness'], ['contrast', 'Contrast'], ['sat', 'Saturation'], ['warm', 'Cooler or warmer']], lookT = 0;
+  function noPhoto() { clearTimeout(slideT); clearTimeout(lookT); S.full = S.raw = S.base = S.loop = S.cropping = null; S.precut = S.low = false; S.strength = 0; S.look = {}; S.rect = { x: 0, y: 0, w: 1, h: 1 }; }
+  function bake(size) {
+    if (!S.base) return; var p = Photo.pack(S.base.cv, S.base.cut, size, S.look), d = S.draft, im = document.querySelector('.shot .ph img');
+    d.photo = p.photo; d.ratio = p.ratio; d.cut = p.cut; S.low = !!size; if (im) im.src = p.photo;
+  }
+  function take(cv, cut) { S.base = { cv: cv, cut: cut }; S.draft.on = null; bake(); }
+  function lookSlide(k, v, end) {
+    S.look[k] = v; var n = document.getElementById('v-' + k); if (n) n.textContent = (v > 0 ? '+' : '') + v;
+    clearTimeout(lookT); if (end) bake(); else lookT = setTimeout(function () { if (S.draft) bake(320); }, 30);
+  }
+  function lookBox() {
+    return '<div class="slide"><b>Match the real color</b>' + LOOKS.map(function (l) { var v = S.look[l[0]] || 0; return '<label for="l-' + l[0] + '">' + l[1] + '<span id="v-' + l[0] + '">' + (v > 0 ? '+' : '') + v + '</span></label><input id="l-' + l[0] + '" data-look="' + l[0] + '" type="range" min="-100" max="100" step="2" value="' + v + '">'; }).join('') + btn('look-reset', 'Reset colors', 'link') + '</div>';
+  }
+  function setCrop(r) {
+    var o = S.rect; S.loop = S.loop && S.loop.map(function (p) { return [(o.x + p[0] * o.w - r.x) / r.w, (o.y + p[1] * o.h - r.y) / r.h]; });
+    S.rect = r; S.raw = r.w === 1 && r.h === 1 ? S.full : Photo.crop(S.full, r); S.cropping = null;
+    if (S.precut || !S.draft.cut) take(S.raw, S.precut);
+    else { var c = S.loop ? Photo.trace(S.raw, S.loop, S.strength) : Photo.cutout(S.raw, false, S.strength); take(c || S.raw, !!c); if (!c) toast('Cropped. The background could not be removed from this part.'); }
+    render();
+  }
+  function startCrop() {
+    var src = S.full, c = document.getElementById('crop'), g = c.getContext('2d'), r = S.cropping, k = Math.min((main.clientWidth - 48) / src.width, window.innerHeight * 0.66 / src.height), grab = null;
+    c.width = src.width; c.height = src.height; c.style.width = Math.round(src.width * k) + 'px';
+    function draw() {
+      var W = c.width, H = c.height, x = r.x * W, y = r.y * H, w = r.w * W, h = r.h * H, t = 5 / k, l = Math.min(34 / k, w / 3, h / 3);
+      g.clearRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(src, 0, 0); g.fillStyle = 'rgba(20,28,40,.55)'; g.fillRect(0, 0, W, y); g.fillRect(0, y + h, W, H - y - h); g.fillRect(0, y, x, h); g.fillRect(x + w, y, W - x - w, h);
+      g.strokeStyle = '#fff'; g.lineWidth = 1.5 / k; g.strokeRect(x, y, w, h); g.fillStyle = '#1f4a3a';
+      [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(function (q) { g.fillRect(q[0], q[1], q[2] * l, q[3] * t); g.fillRect(q[0], q[1], q[2] * t, q[3] * l); });
+    }
+    function at(e) { var b = c.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, b]; }
+    c.onpointerdown = function (e) {
+      var p = at(e), tx = 32 / p[2].width, ty = 32 / p[2].height, L = Math.abs(p[0] - r.x), R = Math.abs(p[0] - r.x - r.w), T = Math.abs(p[1] - r.y), B = Math.abs(p[1] - r.y - r.h);
+      grab = { x: p[0], y: p[1], r: copy(r), h: L < tx && L <= R ? -1 : R < tx ? 1 : 0, v: T < ty && T <= B ? -1 : B < ty ? 1 : 0 }; try { c.setPointerCapture(e.pointerId); } catch (x) { /* mouse */ } e.preventDefault();
+    };
+    c.onpointermove = function (e) {
+      if (!grab) return; var p = at(e), a = grab.r, x0 = a.x, y0 = a.y, x1 = a.x + a.w, y1 = a.y + a.h, dx = p[0] - grab.x, dy = p[1] - grab.y, m = 0.06;
+      if (!grab.h && !grab.v) { dx = Math.max(-x0, Math.min(1 - x1, dx)); dy = Math.max(-y0, Math.min(1 - y1, dy)); x0 += dx; x1 += dx; y0 += dy; y1 += dy; }
+      if (grab.h < 0) x0 = Math.max(0, Math.min(x1 - m, x0 + dx)); if (grab.h > 0) x1 = Math.min(1, Math.max(x0 + m, x1 + dx)); if (grab.v < 0) y0 = Math.max(0, Math.min(y1 - m, y0 + dy)); if (grab.v > 0) y1 = Math.min(1, Math.max(y0 + m, y1 + dy));
+      r.x = x0; r.y = y0; r.w = x1 - x0; r.h = y1 - y0; draw();
+    };
+    c.onpointerup = c.onpointercancel = function () { grab = null; }; draw();
+  }
   function loadPhoto(file, keepColor) {
     var d = S.draft; S.busy = 'Preparing the photo'; render(true);
     setTimeout(function () { Photo.load(file, function (err, cv) {
       if (S.draft !== d || !d) return; S.busy = '';
       if (err) { render(true); return toast(err.message); }
-      S.raw = cv; S.loop = null; S.strength = 0; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } auto(); render(true);
+      noPhoto(); S.full = S.raw = cv; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } auto(); render(true);
     }); }, 30);
   }
   function lookup(url) {
@@ -383,7 +433,7 @@
     c.onpointerup = function () {
       if (!on) return; on = false; S.strength = 0; var o = pts.length > 8 ? Photo.trace(src, pts, 0) : null;
       if (!o) { g.drawImage(src, 0, 0); return toast('Draw all the way around the piece.'); }
-      S.trace = null; S.raw = src; S.loop = pts; take(o, true); S.draft.color = Photo.guessColor(o, true); S.guessed = true; auto(); render(); toast('Cut out. Use the slider to fine-tune it.');
+      S.trace = null; S.loop = pts; take(o, true); S.draft.color = Photo.guessColor(o, true); S.guessed = true; auto(); render(); toast('Cut out. Use the slider to fine-tune it.');
     };
   }
 
@@ -450,7 +500,9 @@
     'sync-paste': function () { if (!navigator.clipboard || !navigator.clipboard.readText) return toast('Touch and hold the box, then tap Paste.'); navigator.clipboard.readText().then(connect, function () { toast('Touch and hold the box, then tap Paste.'); }); },
     'sync-off': function () { if (window.confirm('Stop syncing this device? Clothes already here stay here.')) Sync.disconnect(function (e) { if (e) return saveFail(e); render(true); }); },
     paste: paste, lookup: function () { lookup(S.draft.link); }, after: function (a) { S.draft.after = +a; render(true); },
-    trace: function () { if (S.raw) { S.trace = S.raw; render(); } else Photo.fromData(S.draft.photo, function (c) { if (S.draft) { S.trace = c; render(); } }); }, 'trace-off': function () { S.trace = null; render(); },
+    trace: function () { if (S.raw) { S.trace = S.raw; render(); } },
+    crop: function () { S.cropping = copy(S.rect); render(); }, 'crop-ok': function () { setCrop(S.cropping); }, 'crop-all': function () { setCrop({ x: 0, y: 0, w: 1, h: 1 }); }, 'crop-off': function () { S.cropping = null; render(); },
+    'look-reset': function () { S.look = {}; bake(); render(true); }, 'trace-off': function () { S.trace = null; render(); },
     swap: function () { fill(S.result.outfits[S.pick].items); S.tab = 'room'; render(); },
     'swap-look': function (a) { fill(lookItems(a)); S.tab = 'room'; render(); },
     'room-cat': function (a) { S.roomCat = a; render(true); },
@@ -491,7 +543,7 @@
     tag: function (a) { var l = S.draft.styles, i = l.indexOf(a); S.touched = true; if (i < 0) l.push(a); else l.splice(i, 1); render(true); },
     cut: function () { S.loop = null; if (S.raw) usePhoto(S.raw, !S.draft.cut); render(true); },
     save: function () {
-      var d = S.draft; delete d.sample; d.price = Track.price(d.price); d.link = Products.link(d.link);
+      var d = S.draft; if (S.low) bake(); delete d.sample; d.price = Track.price(d.price); d.link = Products.link(d.link);
       Store.write([['put', 'item:' + d.id, d]], function (e) {
         if (e) return saveFail(e);
         S.items = S.items.filter(function (i) { return i.id !== d.id; }).concat([d]); S.result = null;
@@ -542,6 +594,7 @@
   document.addEventListener('input', function (e) {
     var f = e.target.getAttribute('data-f');
     if (e.target.id === 'strength') slide(+e.target.value);
+    if (e.target.getAttribute('data-look')) lookSlide(e.target.getAttribute('data-look'), +e.target.value);
     if (f && S.draft) S.draft[f] = e.target.value;
     if (S.trip && e.target.getAttribute('data-t')) S.trip[e.target.getAttribute('data-t')] = e.target.value;
     if (e.target.id === 'q') { S.q = e.target.value; document.getElementById('grid').innerHTML = grid(); }
@@ -551,6 +604,8 @@
     var t = e.target;
     if (t.id === 'restore' && t.files.length) return restore(Array.prototype.slice.call(t.files));
     if (t.id === 'photo' && t.files[0]) return loadPhoto(t.files[0]);
+    if (t.id === 'strength' && S.draft) slide(+t.value, true);
+    if (t.getAttribute('data-look') && S.draft) lookSlide(t.getAttribute('data-look'), +t.value, true);
   });
 
   // Mounted screens stay open for days, so keep the forecast current.

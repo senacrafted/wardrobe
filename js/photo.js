@@ -158,10 +158,22 @@ var Photo = (function () {
     return best;
   }
 
-  function pack(cv, isCut, size) {
+  // Color changes, each from -100 to 100. Pure black and pure white stay put when only the brightness changes.
+  function tune(d, a) {
+    var g = Math.pow(2, -(a.bright || 0) / 100), c = 1 + (a.contrast || 0) / 100 * 0.7, s = 1 + (a.sat || 0) / 100, w = (a.warm || 0) / 100 * 0.16, i, v, lut = [[], [], []], r, q, b, l;
+    for (i = 0; i < 256; i++) { v = (255 * Math.pow(i / 255, g) - 128) * c + 128; lut[0].push(v * (1 + w)); lut[1].push(v); lut[2].push(v * (1 - w)); }
+    for (i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue; r = lut[0][d[i]]; q = lut[1][d[i + 1]]; b = lut[2][d[i + 2]]; l = 0.299 * r + 0.587 * q + 0.114 * b;
+      d[i] = l + (r - l) * s; d[i + 1] = l + (q - l) * s; d[i + 2] = l + (b - l) * s;
+    }
+  }
+  function crop(cv, r) { var o = canvas(Math.max(1, Math.round(cv.width * r.w)), Math.max(1, Math.round(cv.height * r.h))); o.getContext('2d').drawImage(cv, -Math.round(cv.width * r.x), -Math.round(cv.height * r.y)); return o; }
+
+  function pack(cv, isCut, size, look) {
     var k = Math.min(1, (size || KEEP) / Math.max(cv.width, cv.height)), c = canvas(Math.max(1, Math.round(cv.width * k)), Math.max(1, Math.round(cv.height * k)));
-    c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height);
+    var g = c.getContext('2d'), im; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, c.width, c.height);
+    if (look && (look.bright || look.contrast || look.sat || look.warm)) { im = g.getImageData(0, 0, c.width, c.height); tune(im.data, look); g.putImageData(im, 0, 0); }
     return { photo: isCut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9), ratio: c.width / c.height, cut: !!isCut };
   }
-  return { load: load, cutout: cutout, guessColor: guessColor, pack: pack, trace: trace, fromData: fromData };
+  return { load: load, cutout: cutout, guessColor: guessColor, pack: pack, trace: trace, crop: crop, tune: tune, fromData: fromData };
 })();

@@ -74,7 +74,7 @@ input[type=text] { width: 100%; padding: 12px 14px; border: 1px solid #aab5af; b
   body { padding-left: 164px; } #main { padding-top: 24px; } .stick { top: 12px; } #toast { bottom: 30px; }
 }
 /* real photos and color cards */
-.slide { margin: 6px 0 16px; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #1f4a3a; } .ends { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 14px; color: #55625b; }
+.slide { margin: 6px 0 16px; } .slide > b { display: block; font-weight: 600; margin-bottom: 8px; } .slide label span { float: right; font-weight: 400; color: #55625b; } #crop { display: block; touch-action: none; max-width: 100%; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #1f4a3a; } .ends { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 14px; color: #55625b; }
 .shot .ph { background-color: #fff; }
 .nopic { display: block; width: 100%; height: 100%; border-radius: 5px; padding: 12%; font-size: 15px; line-height: 1.25; border: 1px solid rgba(20,28,40,.12); overflow: hidden; }
 .nopic small { display: block; color: inherit; font-size: 12px; } .nopic.plain { border: 1px dashed #aab5af; }
@@ -113,3 +113,7 @@ h3 { font-size: 17px; margin: 18px 0 8px; } .strip button { width: 104px; height
 @media (min-width: 1500px) { #main { max-width: 1440px; } .card { width: 16.66%; } .ph { height: 170px; } }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 .editing #main { padding-top: 20px; }
+/* The photo stays in view while its sliders are used. */
+.shot .big { position: -webkit-sticky; position: sticky; top: 8px; z-index: 2; }
+.tight { -webkit-align-items: stretch; align-items: stretch; } .tight > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+@media (max-width: 620px) { .shot .big { height: 300px; } }
