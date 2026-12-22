@@ -407,7 +407,7 @@
     function row(k, act, name, id, hex, fold) {
       var auto = d.photo && id && hex && m.indexOf(k) < 0, open = S.fold[fold] || !d.photo && k === 'm';
       return '<label>' + name + '</label><div class="hue" id="hue-' + k + '">' + (id || open ? '<i style="background:' + (id ? hex || Engine.color(id).hex : 'none') + '"></i>' : '') + '<span><b>' + (id ? Engine.color(id).name : 'None') + '</b>' + (auto ? '<small>From the photo</small>' : '') + '</span>' +
-        (d.photo || k === 'a' ? btn('fold', open ? 'Done' : id ? 'Change' : 'Add one', 'link', fold) : '') + (k === 'a' && id ? btn('accent', 'Remove', 'link', '') : '') + (d.photo && S.base && (m.indexOf(k) >= 0 || k === 'm' && !hex) ? btn('repick', 'Use the photo', 'link', k) : '') + '</div>' + (open ? mixer(k) + swatches(act, id) : '');
+        (d.photo || k === 'a' ? btn('fold', open ? 'Done' : id ? 'Change' : 'Add one', 'link', fold) : '') + (k === 'a' && id ? btn('accent', 'Remove', 'link', '') : '') + (d.photo && S.base && (m.indexOf(k) >= 0 || k === 'm' && !hex) ? btn('repick', 'Use the photo', 'link', k) : '') + '</div>' + (open ? (k === 'a' ? '<div class="chips metal">' + chip('accent', 'gold', 'Gold', id === 'gold') + chip('accent', 'silver', 'Silver', id === 'silver') + '<small>For buckles, zippers and buttons</small></div>' : '') + mixer(k) + swatches(act, id) : '');
     }
     return row('m', 'color', 'Main color', d.color, d.hex, 'main') + row('a', 'accent', 'Accent color, like laces or a logo', d.accent, d.ahex, 'acc');
   }

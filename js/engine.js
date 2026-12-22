@@ -328,7 +328,7 @@ var Engine = (function () {
   // Colors that one piece picks up from another: red laces with a red logo, or with a red tee.
   function echoes(items) {
     var out = [], i, j, a, b;
-    function add(id, x, y) { if (id && !color(id).neutral && !out.some(function (e) { return e.id === id; })) out.push({ id: id, a: x, b: y }); }
+    function add(id, x, y) { if (id && (!color(id).neutral || id === 'gold' || id === 'silver') && !out.some(function (e) { return e.id === id; })) out.push({ id: id, a: x, b: y }); }
     for (i = 0; i < items.length; i++) for (j = i + 1; j < items.length; j++) { a = items[i]; b = items[j]; if (a.accent && (a.accent === b.accent || a.accent === b.color)) add(a.accent, a, b); if (b.accent && b.accent === a.color) add(b.accent, b, a); }
     return out;
   }
@@ -410,6 +410,8 @@ var Engine = (function () {
     if (ids.black && ids.brown) s -= 0.6;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
     s += Math.min(2, echoes(items).length) * 1.3;
+    function metal(m) { return items.some(function (p) { return p.color === m || p.accent === m; }); }
+    if (metal('gold') && metal('silver')) s -= 0.6; // a gold buckle with silver hoops looks unplanned
     // An accent that nothing else picks up is fine with neutrals, but not next to a clashing color.
     items.forEach(function (p) {
       var a = p.accent && color(p.accent); if (!a || a.neutral || ids[a.id]) return;
