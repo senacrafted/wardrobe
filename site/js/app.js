@@ -119,13 +119,15 @@
   // ---------- dressing room ----------
   function worn() { return ['coat', 'layer', 'top', 'dress', 'bottom', 'shoes', 'bag', 'extra'].map(function (k) { return S.room[k] && byId(S.room[k]); }).filter(Boolean); }
   function fill(items) { S.room = {}; items.forEach(function (i) { S.room[i.cat] = i.id; }); }
+  // Something in the look so far that this piece picks up, like a red logo for red laces.
+  function hit(i, on) { var id = ''; on.forEach(function (x) { var e = x.cat !== i.cat && Engine.echoes([x, i])[0]; if (e && !id) id = e.id; }); return id; }
   function room() {
-    var on = worn(), l = S.items.filter(function (i) { return i.cat === S.roomCat; }).sort(function (a, b) { return b.added - a.added; });
+    var on = worn(), l = S.items.filter(function (i) { return i.cat === S.roomCat; }), hits = {}; l.forEach(function (i) { hits[i.id] = hit(i, on); }); l.sort(function (a, b) { return !!hits[b.id] - !!hits[a.id] || b.added - a.added; });
     var h = '<header class="top">' + head('Dressing', 'room') + (on.length ? btn('room-clear', 'Take everything off', 'link') : '') + '</header><section class="look"><div class="stick">' + (on.length ? stage(on) : '<div class="stage"><p class="soft pad">Tap pieces to build a look. They appear here.</p></div>') + '</div><div class="info">';
     h += '<div class="chips tabs" data-tabs="room">' + Engine.CATS.filter(wearable).map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
     h += l.length ? '<div class="tiles">' + l.map(function (i) {
       var is = S.room[i.cat] === i.id;
-      return '<button type="button" class="tile' + (is ? ' sel' : '') + (i.wash ? ' washing' : '') + '" aria-pressed="' + is + '" data-act="try" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + under(i) + '</small></button>';
+      return '<button type="button" class="tile' + (is ? ' sel' : '') + (i.wash ? ' washing' : '') + '" aria-pressed="' + is + '" data-act="try" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + (hits[i.id] ? '<span class="hit">Matches the ' + Engine.color(hits[i.id]).name.toLowerCase() + '</span>' : under(i)) + '</small></button>';
     }).join('') + '</div>' : '<p class="soft pad">Nothing in this category yet.</p>' + btn('add', 'Add a piece');
     if (on.length) h += '<h2 class="new">Your look</h2><p>' + on.map(function (i) { return esc(title(i)); }).join(', ') + '</p><div class="row">' + btn('room-wear', wearLabel()) + btn('room-save', 'Save look', 'btn ghost') + '</div>';
     else if (l.length) h += '<p class="soft">Tap a piece to put it on. Tap it again to take it off.</p>';
@@ -135,7 +137,7 @@
   // ---------- wardrobe ----------
   function match(i) {
     if (S.filter === 'wash' ? !i.wash : S.filter !== 'all' && i.cat !== S.filter) return false;
-    return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
+    return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name, i.accent ? Engine.color(i.accent).name : ''].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
   }
   function grid() {
     var l = S.items.filter(match).sort(function (a, b) { return b.added - a.added; });
@@ -150,6 +152,26 @@
     if (S.batch) return '<p class="note">Labeling ' + Math.min(S.batch.done + 1, S.batch.all) + ' of ' + S.batch.all + (S.batch.load != null && S.batch.load < 100 ? '. Getting the photo reader ready, ' + S.batch.load + '%' : '') + '. Keep the app open.</p>';
     var n = unread().length; if (!n) return '';
     return '<p class="note">' + (n === 1 ? 'One photo has' : n + ' photos have') + ' no label yet. ' + (Reader.able ? btn('label-all', 'Label ' + (n === 1 ? 'it' : 'them') + ' for me', 'link') : 'Open the app on your phone to label ' + (n === 1 ? 'it' : 'them') + '. This device is too old to read photos.') + '</p>';
+  }
+  // Pieces saved before the app could read real colors.
+  function dull() { return S.items.filter(function (i) { return i.photo && !i.sample && !i.hex; }); }
+  function colorBox() {
+    if (S.coloring) return '<p class="note">Reading the colors. Keep the app open.</p>'; var n = dull().length; if (!n) return '';
+    return '<p class="note">The app can now pick colors straight from your photos. ' + btn('color-all', 'Fix ' + (n === 1 ? 'the color of 1 piece' : 'the colors of ' + n + ' pieces'), 'link') + ' ' + btn('color-keep', 'Keep mine', 'link') + '</p>';
+  }
+  function colorAll(keep) {
+    if (S.coloring) return; var l = dull().map(function (i) { return i.id; }), done = 0; S.coloring = true; keep = keep === true; render(true);
+    function end(msg) { S.coloring = false; S.result = null; if (!S.draft) render(true); toast(msg); }
+    (function next() {
+      if (!l.length) return end(keep ? 'Your colors stay as they are.' : done + (done === 1 ? ' piece' : ' pieces') + ' done. Tap one to check it.');
+      var id = l.shift(), i = byId(id); if (!i || i.hex) return next();
+      function put(r) {
+        var n = byId(id); if (!n || n.hex || S.draft && S.draft.id === id) return next(); n = copy(n);
+        if (keep || !r) { n.hex = Engine.color(n.color).hex; n.mine = 'ma'; } else paint(n, r);
+        Store.write([['put', 'item:' + id, n]], function (e) { if (e) return end('Not saved. Please try again.'); S.items = S.items.map(function (x) { return x.id === id ? n : x; }); done++; setTimeout(next, 0); });
+      }
+      if (keep) put(); else Photo.fromData(i.photo, function (cv) { put(Photo.colors(cv, i.cut, null, i.type)); });
+    })();
   }
   function drawBatch() { var n = document.getElementById('batch'); if (n) n.innerHTML = batchBox(); }
   function labelAll() {
@@ -175,7 +197,7 @@
       '<input class="search" id="q" type="text" autocorrect="off" placeholder="Search name, brand, size or color" aria-label="Search" value="' + esc(S.q) + '">' +
       '<div class="chips tabs" data-tabs="filter">' + chip('filter', 'all', 'All ' + S.items.length, S.filter === 'all') + Engine.CATS.map(function (c) { return chip('filter', c.id, c.name, S.filter === c.id); }).join('') + chip('filter', 'wash', 'Needs washing ' + S.items.filter(function (i) { return i.wash; }).length, S.filter === 'wash') + '</div>' +
       (S.filter === 'wash' && S.items.some(function (i) { return i.wash; }) ? '<p>' + btn('washed', 'Everything is washed') + '</p>' : '') +
-      (sample ? '<p class="note">These include example clothes. ' + btn('unsample', 'Remove examples', 'link') + '</p>' : '') + '<div id="batch">' + batchBox() + '</div><div id="grid">' + grid() + '</div>';
+      (sample ? '<p class="note">These include example clothes. ' + btn('unsample', 'Remove examples', 'link') + '</p>' : '') + colorBox() + '<div id="batch">' + batchBox() + '</div><div id="grid">' + grid() + '</div>';
   }
 
   // ---------- saved ----------
@@ -317,10 +339,28 @@
   }
 
   // ---------- add and edit ----------
-  function blank(type) { var t = Engine.type(type || 'tee'); return { id: uid('i'), name: '', brand: '', size: '', notes: '', link: '', price: 0, bought: '', cat: t.cat, type: t.id, color: 'white', pattern: 'solid', warmth: t.warmth, dressy: t.dressy, rain: t.rain, rise: '', sv: 2, lab: 0, styles: [], wash: false, fav: false, photo: '', ratio: 1, cut: false, on: null, added: Date.now(), worn: 0, lastWorn: 0, since: 0, after: Track.washAfter(t.id) }; }
+  function blank(type) { var t = Engine.type(type || 'tee'); return { id: uid('i'), name: '', brand: '', size: '', notes: '', link: '', price: 0, bought: '', cat: t.cat, type: t.id, color: 'white', hex: '', accent: '', ahex: '', mine: '', pattern: 'solid', warmth: t.warmth, dressy: t.dressy, rain: t.rain, rise: '', sv: 2, lab: 0, styles: [], wash: false, fav: false, photo: '', ratio: 1, cut: false, on: null, added: Date.now(), worn: 0, lastWorn: 0, since: 0, after: Track.washAfter(t.id) }; }
   function shape(d, id) { var t = Engine.type(id); if (d.cat !== t.cat) { d.on = null; d.rise = ''; } d.type = t.id; d.cat = t.cat; d.warmth = t.warmth; d.dressy = t.dressy; d.rain = t.rain; d.after = Track.washAfter(t.id); }
   function setType(id) { shape(S.draft, id); auto(); }
   function auto() { if (!S.touched) S.draft.styles = Engine.suggestStyles(S.draft, S.seen && S.seen.extra); }
+  // Puts the colors read from a photo on a piece. What the owner chose stays: mine has m for the main color, a for the accent.
+  function paint(d, r) {
+    if (!r) return; d.mine = d.mine || '';
+    if (d.mine.indexOf('m') < 0) { d.color = r.color; d.hex = r.hex; }
+    if (d.mine.indexOf('a') < 0) { var same = r.accent === d.color; d.accent = same ? '' : r.accent; d.ahex = same ? '' : r.ahex; }
+  }
+  function pick() { if (S.draft && S.base) { paint(S.draft, Photo.colors(S.base.cv, S.base.cut, S.look, S.draft.type)); auto(); } }
+  function own(k) { var d = S.draft, m = d.mine || ''; d.mine = (k === 'm' || m.indexOf('m') >= 0 ? 'm' : '') + (k === 'a' || m.indexOf('a') >= 0 ? 'a' : ''); }
+  function swatches(act, on) { return '<div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + (c.id === on ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="' + act + '" data-arg="' + c.id + '"></button>'; }).join('') + '</div>'; }
+  function hues() {
+    var d = S.draft, m = d.mine || '';
+    function row(k, act, name, id, hex, fold) {
+      var auto = d.photo && id && hex && m.indexOf(k) < 0, open = S.fold[fold] || !d.photo && k === 'm';
+      return '<label>' + name + '</label><div class="hue">' + (id ? '<i style="background:' + (hex || Engine.color(id).hex) + '"></i>' : '') + '<span><b>' + (id ? Engine.color(id).name : 'None') + '</b>' + (auto ? '<small>From the photo</small>' : '') + '</span>' +
+        (d.photo || k === 'a' ? btn('fold', open ? 'Close' : id ? 'Change' : 'Add one', 'link', fold) : '') + (k === 'a' && id ? btn('accent', 'Remove', 'link', '') : '') + (d.photo && S.base && (m.indexOf(k) >= 0 || k === 'm' && !hex) ? btn('repick', 'Use the photo', 'link', k) : '') + '</div>' + (open ? swatches(act, id) : '');
+    }
+    return row('m', 'color', 'Main color', d.color, d.hex, 'main') + row('a', 'accent', 'Accent color, like laces or a logo', d.accent, d.ahex, 'acc');
+  }
   // Everything the photo reader can tell about a piece.
   function label(d, type, r) { if (type !== d.type) shape(d, type); d.pattern = r.pattern; d.styles = Engine.suggestStyles(d, r.extra); d.sv = 2; d.lab = 1; }
   // force: the owner asked for it, so it may replace what is there. A product name is trusted more than the photo.
@@ -330,7 +370,7 @@
     Reader.read(cv, function (e, r) {
       if (S.draft !== d || S.job !== job) return; S.reading = '';
       if (e) { render(true); return toast(e.message); }
-      S.seen = r; if (!S.typed) { var t = Products.guess(d.name).type || r.types[0]; if (t !== d.type) shape(d, t); } if (!S.patted) d.pattern = r.pattern; d.lab = 1; auto(); render(true);
+      S.seen = r; if (!S.typed) { var t = Products.guess(d.name).type || r.types[0]; if (t !== d.type) shape(d, t); } if (!S.patted) d.pattern = r.pattern; d.lab = 1; if (d.hex || force) pick(); auto(); render(true);
     }, function (p) {
       if (S.draft !== d || S.job !== job) return; S.reading = p < 100 ? 'Getting the photo reader ready, ' + p + '%. This happens once.' : 'Looking at the photo'; var n = document.getElementById('reading'); if (n) n.textContent = S.reading;
     });
@@ -354,8 +394,7 @@
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type, rise: d.rise })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
       readBox() + '<label>What is it?</label><div class="chips">' + Engine.CATS.map(function (c) { return chip('cat', c.id, c.name, d.cat === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return t.cat === d.cat; }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
       (d.cat === 'bottom' ? '<label>Rise</label><div class="chips">' + Engine.RISES.map(function (x) { return chip('rise', x.id, x.name, d.rise === x.id); }).join('') + '</div>' : '') +
-      '<label>Main color for matching: ' + Engine.color(d.color).name + (S.guessed ? ' (a guess, check it)' : '') + '</label><div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + (c.id === d.color ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="color" data-arg="' + c.id + '"></button>'; }).join('') + '</div>' +
-      '<label>Pattern</label><div class="chips">' + Engine.PATTERNS.map(function (p) { return chip('pattern', p.id, p.name, d.pattern === p.id); }).join('') + '</div>' +
+      hues() + '<label>Pattern</label><div class="chips">' + Engine.PATTERNS.map(function (p) { return chip('pattern', p.id, p.name, d.pattern === p.id); }).join('') + '</div>' +
       '<label>Works for these styles</label><div class="chips">' + Engine.STYLES.map(function (s) { return chip('tag', s.id, s.name, d.styles.indexOf(s.id) >= 0); }).join('') + '</div>' +
       fold('more', 'More details') + (!S.fold.more ? '' : '<label>Warmth</label><div class="chips">' + w.map(function (n, i) { return chip('warmth', i + 1, n, d.warmth === i + 1); }).join('') + '</div>' +
       '<label>How dressy</label><div class="chips">' + ['Relaxed', 'Smart casual', 'Dressy'].map(function (n, i) { return chip('dressy', i + 1, n, d.dressy === i + 1); }).join('') + '</div>' +
@@ -382,7 +421,7 @@
   function show(n) { var o = n.querySelector('.on'), a, b; if (!o || n.scrollWidth <= n.clientWidth) return; a = o.getBoundingClientRect(); b = n.getBoundingClientRect(); if (a.left < b.left) n.scrollLeft += a.left - b.left - 16; else if (a.right > b.right) n.scrollLeft += a.right - b.right + 40; }
 
   function open(item, isNew) {
-    noPhoto(); S.seen = S.job = null; S.reading = ''; S.typed = S.patted = false; S.draft = item; S.isNew = isNew; S.trace = null; S.busy = ''; S.guessed = false; S.touched = !isNew; S.back = window.pageYOffset; if (isNew) auto(); render();
+    noPhoto(); S.seen = S.job = null; S.reading = ''; S.typed = S.patted = false; S.draft = item; S.isNew = isNew; S.trace = null; S.busy = ''; S.fold.main = S.fold.acc = false; S.touched = !isNew; S.back = window.pageYOffset; if (isNew) auto(); render();
     // A saved photo can be edited too. It is only saved again if something is changed.
     if (item.photo) Photo.fromData(item.photo, function (c) { if (S.draft !== item || S.full) return; S.full = S.raw = c; S.precut = item.cut; S.base = { cv: c, cut: item.cut }; render(true); });
   }
@@ -427,15 +466,15 @@
       (S.raw ? '<h2>Color</h2><div class="slide">' + LOOKS.map(function (l) { var v = S.look[l[0]] || 0; return '<label for="l-' + l[0] + '">' + l[1] + '<span id="v-' + l[0] + '">' + (v > 0 ? '+' : '') + v + '</span></label><input id="l-' + l[0] + '" data-look="' + l[0] + '" type="range" min="-100" max="100" step="2" value="' + v + '">'; }).join('') + btn('look-reset', 'Reset colors', 'link') + '</div>' : '') + '</div></div>';
   }
   // Cancel puts back exactly what was there when the editor was opened.
-  var PHOTO = ['full', 'raw', 'base', 'loop', 'precut', 'strength', 'rect'], PIECE = ['photo', 'ratio', 'cut', 'on', 'color'];
+  var PHOTO = ['full', 'raw', 'base', 'loop', 'precut', 'strength', 'rect'], PIECE = ['photo', 'ratio', 'cut', 'on', 'color', 'hex', 'accent', 'ahex', 'mine'];
   function openPhoto() {
-    var k = S.kept = { s: {}, d: {}, look: copy(S.look), guessed: S.guessed }; PHOTO.forEach(function (n) { k.s[n] = S[n]; }); PIECE.forEach(function (n) { k.d[n] = S.draft[n]; });
+    var k = S.kept = { s: {}, d: {}, look: copy(S.look) }; PHOTO.forEach(function (n) { k.s[n] = S[n]; }); PIECE.forEach(function (n) { k.d[n] = S.draft[n]; });
     S.formY = window.pageYOffset; S.photoEdit = true; render();
   }
   function donePhoto(undo) {
     var k = S.kept; clearTimeout(slideT); clearTimeout(lookT);
-    if (undo && k) { if (k.s.raw) PHOTO.forEach(function (n) { S[n] = k.s[n]; }); PIECE.forEach(function (n) { S.draft[n] = k.d[n]; }); S.look = k.look; S.guessed = k.guessed; S.low = false; auto(); }
-    else if (S.low) bake();
+    if (undo && k) { if (k.s.raw) PHOTO.forEach(function (n) { S[n] = k.s[n]; }); PIECE.forEach(function (n) { S.draft[n] = k.d[n]; }); S.look = k.look; S.low = false; auto(); }
+    else { if (S.low) bake(); if (S.draft.hex) pick(); }
     S.photoEdit = false; S.kept = null; render(); window.scrollTo(0, S.formY || 0);
   }
   function setCrop(r) {
@@ -472,7 +511,7 @@
     setTimeout(function () { Photo.load(file, function (err, cv) {
       if (S.draft !== d || !d) return; S.busy = '';
       if (err) { render(true); return toast(err.message); }
-      noPhoto(); S.full = S.raw = cv; var used = usePhoto(cv, true, true); if (!keepColor) { d.color = Photo.guessColor(used, d.cut); S.guessed = true; } S.seen = null; auto(); render(true); look();
+      noPhoto(); S.full = S.raw = cv; usePhoto(cv, true, true); if (!keepColor) d.mine = ''; pick(); S.seen = null; auto(); render(true); look();
     }); }, 30);
   }
   function lookup(url) {
@@ -481,7 +520,7 @@
     Products.lookup(url, function (e, p) {
       if (S.draft !== d) return; S.busy = '';
       if (e) { render(true); return toast(e.message); }
-      if (p.type) { setType(p.type); S.typed = true; } if (p.rise && S.draft.cat === 'bottom') S.draft.rise = p.rise; if (p.brand) d.brand = p.brand; if (p.name) d.name = p.name; if (p.color) { d.color = p.color; S.guessed = true; } auto();
+      if (p.type) { setType(p.type); S.typed = true; } if (p.rise && S.draft.cat === 'bottom') S.draft.rise = p.rise; if (p.brand) d.brand = p.brand; if (p.name) d.name = p.name; if (p.color) { d.color = p.color; d.hex = Engine.color(p.color).hex; own('m'); } auto();
       if (p.blob) loadPhoto(p.blob, !!p.color); else { render(true); toast('Details filled in, but there was no picture. Copy it from the shop and tap Paste.'); }
     });
   }
@@ -505,7 +544,7 @@
     c.onpointerup = function () {
       if (!on) return; on = false; S.strength = 0; var o = pts.length > 8 ? Photo.trace(src, pts, 0) : null;
       if (!o) { g.drawImage(src, 0, 0); return toast('Draw all the way around the piece.'); }
-      S.trace = null; S.loop = pts; take(o, true); S.draft.color = Photo.guessColor(o, true); S.guessed = true; auto(); render(); toast('Cut out. Use the slider to fine-tune it.');
+      S.trace = null; S.loop = pts; take(o, true); render(); toast('Cut out. Use the slider to fine-tune it.');
     };
   }
 
@@ -613,7 +652,9 @@
     cat: function (a) { S.typed = true; S.draft.lab = 1; setType(Engine.TYPES.filter(function (t) { return t.cat === a; })[0].id); render(true); },
     look: function () { look(true); }, 'label-all': labelAll,
     type: function (a) { S.typed = true; S.draft.lab = 1; setType(a); render(true); },
-    color: function (a) { S.draft.color = a; S.guessed = false; auto(); render(true); }, pattern: function (a) { S.patted = true; S.draft.pattern = a; auto(); render(true); },
+    color: function (a) { var d = S.draft; d.color = a; d.hex = Engine.color(a).hex; own('m'); if (d.accent === a) d.accent = d.ahex = ''; S.fold.main = false; auto(); render(true); },
+    accent: function (a) { var d = S.draft; d.accent = a === d.color ? '' : a; d.ahex = d.accent ? Engine.color(a).hex : ''; own('a'); S.fold.acc = false; render(true); },
+    repick: function (k) { S.draft.mine = (S.draft.mine || '').replace(k, ''); S.fold.main = S.fold.acc = false; pick(); render(true); }, 'color-all': colorAll, 'color-keep': function () { colorAll(true); }, pattern: function (a) { S.patted = true; S.draft.pattern = a; auto(); render(true); },
     rise: function (a) { S.draft.rise = S.draft.rise === a ? '' : a; render(true); },
     warmth: function (a) { S.draft.warmth = +a; render(true); }, dressy: function (a) { S.draft.dressy = +a; auto(); render(true); },
     rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = !S.draft.wash; if (!S.draft.wash) S.draft.since = 0; render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },

@@ -81,4 +81,24 @@ var odd = Samples.concat([{ id: 'u1', cat: 'other', type: 'bra', color: 'black' 
 var oldIt = Engine.upgrade({ type: 'tee', color: 'white', styles: ['minimal'] }); ok(oldIt.styles[0] === 'minimal' && oldIt.styles.length > 1 && oldIt.sv === 2 && Engine.upgrade(oldIt).styles.length === oldIt.styles.length, 'older pieces join the new styles once');
 ok(pl({}, { 'item:a': 1 }, { 'item:a': 1 }, {}) === 'down:item:a', 'a piece this device skipped is fetched'); ok(pl({}, { 'item:a': 1 }, { 'item:a': 1 }, { 'item:a': 5 }) === 'del:item:a', 'a deleted piece stays deleted');
 t0 = Date.now(); Engine.suggest(big, cx(12), 'auto', { seed: 1 }); print(big.length + ' items, decide for me: ' + (Date.now() - t0) + ' ms');
+// Colors read from pictures. px draws a piece with folds and noise; spots are [x, y, w, h, color].
+function rgb(h) { var n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+function px(base, spots, back) {
+  var w = 120, h = 120, d = [], r = 7, x, y, c, k; function rnd() { r = r * 16807 % 2147483647; return r / 2147483647; }
+  for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+    var on = x > 9 && x < 110 && y > 9 && y < 110; c = rgb(on ? base : back || '#ffffff'); if (on) (spots || []).forEach(function (s) { if (x >= s[0] && x < s[0] + s[2] && y >= s[1] && y < s[1] + s[3]) c = rgb(s[4]); });
+    k = on ? 0.86 + 0.14 * Math.sin(x / 9 + y / 23) + (rnd() - 0.5) * 0.06 : 1; d.push(c[0] * k, c[1] * k, c[2] * k, on || back ? 255 : 0);
+  }
+  return Engine.readColors(d.map(function (v) { return Math.max(0, Math.min(255, Math.round(v))); }), w, h, !back);
+}
+[['#8a8d90', 'midgrey'], ['#838b94', 'midgrey'], ['#2e6b45', 'green'], ['#9caf88', 'sage'], ['#5b5b3a', 'olive'], ['#22304f', 'navy'], ['#2a5bd7', 'blue'], ['#a9c7e8', 'lightblue'], ['#17181a', 'black'], ['#f7f7f7', 'white'], ['#0f6e76', 'teal'], ['#b22222', 'red'], ['#64432e', 'brown']].forEach(function (q) { var c = px(q[0]); ok(c.color === q[1] && !c.accent, 'one color ' + q + ' got ' + c.color + ' and ' + c.accent); });
+[['white shoe, red laces', '#f4f4f2', [[50, 30, 20, 3, '#c8202a'], [50, 40, 20, 3, '#c8202a'], [50, 50, 20, 3, '#c8202a']], 'white', 'red'], ['black tee, red logo', '#1b1b1d', [[52, 35, 14, 12, '#c8202a']], 'black', 'red'], ['navy with yellow', '#212d4a', [[40, 40, 20, 8, '#f0c93a']], 'navy', 'yellow'],
+  ['black and white', '#1b1b1d', [[10, 60, 100, 30, '#f4f4f2']], 'black', 'white'], ['grey with a tiny red speck', '#8a8d90', [[50, 50, 3, 3, '#c8202a']], 'midgrey', ''], ['green with dark folds', '#2e6b45', [[30, 10, 12, 100, '#173a25']], 'green', '']].forEach(function (q) { var c = px(q[1], q[2]); ok(c.color === q[3] && c.accent === q[4], q[0] + ' got ' + c.color + ' and ' + c.accent); });
+ok(px('#2e6b45', [], '#d9c9a8').color === 'green', 'backdrop is not the color');
+var redTee = { id: 'rt', cat: 'top', type: 'tee', color: 'white', accent: 'red', warmth: 1, dressy: 1, styles: [] }, laces = { id: 'rl', cat: 'shoes', type: 'sneakers', color: 'white', accent: 'red', warmth: 2, dressy: 1, styles: [] };
+ok(Engine.echoes([redTee, laces]).length === 1 && Engine.echoes([redTee, { type: 'jeans', color: 'red' }]).length === 1 && !Engine.echoes([redTee, { type: 'jeans', color: 'denim' }]).length, 'accents find each other');
+ok(Engine.colorScore([redTee, laces]).score > Engine.colorScore([redTee, { id: 'x', type: 'sneakers', color: 'white' }]).score, 'a matching accent scores higher');
+var echoed = 0; for (var es = 1; es < 21; es++) Engine.suggest(Samples.concat([redTee, laces]), cx(22), 'casual', { seed: es, mustId: 'rt' }).outfits.slice(0, 1).forEach(function (o) { if (o.items.indexOf(laces) >= 0 && /picks up the red/.test(o.reasons.text.join(' '))) echoed++; }); ok(echoed > 9, 'outfits pick the matching shoes ' + echoed);
+ok(Backup.clean('item', { id: 'a', type: 'tee', color: 'teal', hex: '#112233', accent: 'red', ahex: 'x"', mine: 'm' }).hex === '#112233' && Backup.clean('item', { id: 'a', type: 'tee', accent: 'zz', ahex: 'x"', mine: 'q' }).accent === '', 'colors survive a backup, junk does not');
+ok(pl({ 'item:a': 1 }, { 'item:a': 'x' }, { 'item:a': 'old' }, {}) === 'down:item:a', 'a new version fetches pieces again'); ok(pl({ 'item:a': 1 }, {}, { 'item:a': 'old' }, {}) === 'drop:item:a', 'and still drops deleted ones');
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');

@@ -1,4 +1,4 @@
-/* Turns a camera photo into a small picture, cuts out a plain background, and guesses the color. */
+/* Turns a camera photo into a small picture, cuts out a plain background, and reads its colors. */
 var Photo = (function () {
   'use strict';
   var WORK = 1000, KEEP = 640;
@@ -142,20 +142,11 @@ var Photo = (function () {
     return open / all > 0.2;
   }
 
-  // Each visible pixel near the middle votes for the closest named color.
-  function guessColor(cv, isCut) {
-    var w = cv.width, h = cv.height, m = isCut ? 0.08 : 0.28, d = cv.getContext('2d').getImageData(0, 0, w, h).data, votes = {}, best = 'grey', x, y, i, j, c, e, bd, bid;
-    var pal = Engine.COLORS.filter(function (q) { return q.id !== 'gold' && q.id !== 'silver'; }).map(function (q) {
-      var n = parseInt(q.hex.slice(1), 16); return { id: q.id, r: n >> 16, g: n >> 8 & 255, b: n & 255 };
-    });
-    for (y = Math.floor(h * m); y < h * (1 - m); y += 6) for (x = Math.floor(w * m); x < w * (1 - m); x += 6) {
-      i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
-      bd = 1e9;
-      for (j = 0; j < pal.length; j++) { c = pal[j]; e = dist(d, i, c.r, c.g, c.b); if (e < bd) { bd = e; bid = c.id; } }
-      votes[bid] = (votes[bid] || 0) + 1;
-    }
-    for (i in votes) if (votes[i] > (votes[best] || 0)) best = i;
-    return best;
+  // The main color, and an accent if there is one, read from a small copy with the owner's color changes applied.
+  function colors(cv, isCut, look, type) {
+    var k = Math.min(1, 200 / Math.max(cv.width, cv.height)), c = canvas(Math.max(1, Math.round(cv.width * k)), Math.max(1, Math.round(cv.height * k))), g = c.getContext('2d'), d;
+    g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, c.width, c.height); d = g.getImageData(0, 0, c.width, c.height).data; if (look) tune(d, look);
+    return Engine.readColors(d, c.width, c.height, !!isCut, type);
   }
 
   // Color changes, each from -100 to 100. Pure black and pure white stay put when only the brightness changes.
@@ -175,5 +166,5 @@ var Photo = (function () {
     if (look && (look.bright || look.contrast || look.sat || look.warm)) { im = g.getImageData(0, 0, c.width, c.height); tune(im.data, look); g.putImageData(im, 0, 0); }
     return { photo: isCut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9), ratio: c.width / c.height, cut: !!isCut };
   }
-  return { load: load, cutout: cutout, guessColor: guessColor, pack: pack, trace: trace, crop: crop, tune: tune, fromData: fromData };
+  return { load: load, cutout: cutout, colors: colors, pack: pack, trace: trace, crop: crop, tune: tune, fromData: fromData };
 })();

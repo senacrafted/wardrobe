@@ -36,6 +36,7 @@ button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px sol
 .tabs .chip.on { background: none; color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); } .tabs .link { color: var(--ink); font-size: 15px; }
 .tabs.all { flex-wrap: wrap; gap: 0 26px; padding-bottom: 8px; }
 .sw { width: 40px; height: 40px; border-radius: 50%; margin: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
+.hue { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-height: 52px; } .hue i { width: 52px; height: 52px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); } .hue b, .hue small { display: block; } .hue span { min-width: 90px; } .hit { color: var(--ink); font-weight: 600; }
 .sw.on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.14), 0 0 0 3px var(--page), 0 0 0 5px var(--ink); }
 input[type=text], input[type=date] { width: 100%; padding: 11px 13px; border: 1px solid var(--field); border-radius: 4px; background: #fff; -webkit-appearance: none; min-height: 48px; } input::placeholder { color: #8b8b88; }
 .row input[type=text] { width: 240px; } input.search { border: 0; background: var(--wash); margin-bottom: 8px; }
