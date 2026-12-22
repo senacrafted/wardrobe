@@ -22,7 +22,7 @@
   // Only real pictures. A piece without one is a plain color card, never a drawing.
   function pic(i) {
     if (i.photo) return '<img' + (i.cut ? ' class="cut"' : '') + ' src="' + i.photo + '" alt="">';
-    return '<span class="nopic"><i style="background:' + Engine.color(i.color).hex + '"></i><small>No photo yet</small></span>';
+    return '<span class="nopic"><i style="background:' + (i.hex || Engine.color(i.color).hex) + '"></i><small>No photo yet</small></span>';
   }
   function money(n) { return esc(S.set.cur) + (n >= 1000 ? Math.round(n) : Math.round(n * 100) / 100 % 1 ? n.toFixed(2) : Math.round(n)); }
   function wearable(c) { return c.id !== 'other'; }
@@ -352,12 +352,62 @@
   function pick() { if (S.draft && S.base) { paint(S.draft, Photo.colors(S.base.cv, S.base.cut, S.look, S.draft.type)); auto(); } }
   function own(k) { var d = S.draft, m = d.mine || ''; d.mine = (k === 'm' || m.indexOf('m') >= 0 ? 'm' : '') + (k === 'a' || m.indexOf('a') >= 0 ? 'a' : ''); }
   function swatches(act, on) { return '<div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + (c.id === on ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="' + act + '" data-arg="' + c.id + '"></button>'; }).join('') + '</div>'; }
+  // ---------- color wheel ----------
+  // Around the wheel is the hue, towards the middle it fades to grey or white. The slider goes from dark to light.
+  function mixer(k) {
+    return '<div class="mixer">' + (S.draft.photo ? '<div><canvas id="dip-' + k + '"></canvas><small>Tap the color in your photo</small></div>' : '') + '<div><canvas id="wheel-' + k + '" width="220" height="220"></canvas><small>' + (S.draft.photo ? 'Or drag the dot' : 'Drag the dot') + '</small></div></div>' +
+      '<div class="slide"><label for="shade-' + k + '">Dark to light</label><input id="shade-' + k + '" data-shade="' + k + '" type="range" min="0" max="100" value="100"></div>';
+  }
+  function toHsv(hex) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, x = Math.max(r, g, b), d = x - Math.min(r, g, b);
+    return { h: !d ? 0 : ((x === r ? (g - b) / d : x === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360, s: x ? d / x : 0, v: x };
+  }
+  function hsv(h, s, v) { function f(n) { var k = (n + h / 60) % 6; return (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255; } return [f(5), f(3), f(1)]; }
+  function hexOf(c) { return '#' + c.map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join(''); }
+  function setHue(k, hex, end) {
+    var d = S.draft, id = Engine.family(hex, d.type), box = document.getElementById('hue-' + k), sm;
+    if (k === 'm') { d.color = id; d.hex = hex; } else { d.accent = id; d.ahex = hex; } own(k);
+    if (end) { auto(); return render(true); }
+    box.querySelector('i').style.background = hex; box.querySelector('b').textContent = Engine.color(id).name; sm = box.querySelector('small'); if (sm) sm.textContent = 'Your color';
+  }
+  function drag(c, fn) {
+    var on = false; function at(e, end) { var b = c.getBoundingClientRect(); fn((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, end); }
+    c.onpointerdown = function (e) { on = true; try { c.setPointerCapture(e.pointerId); } catch (x) { /* mouse */ } e.preventDefault(); at(e); };
+    c.onpointermove = function (e) { if (on) at(e); }; c.onpointerup = function (e) { if (on) { on = false; at(e, true); } }; c.onpointercancel = function () { if (on) { on = false; render(true); } };
+  }
+  var turn = {}; // where the dot is, so the hue is not lost when a color fades to grey or black
+  function startMixer(k) {
+    var c = document.getElementById('wheel-' + k); if (!c) return;
+    var d = S.draft, id = k === 'm' ? d.color : d.accent, hex = (k === 'm' ? d.hex : d.ahex) || (id ? Engine.color(id).hex : '#ffffff'), w = turn[k];
+    if (!w || w.hex !== hex) { w = turn[k] = toHsv(hex); w.hex = hex; }
+    var g = c.getContext('2d'), N = c.width, R = N / 2, im = g.createImageData(N, N), full = [], bar = document.getElementById('shade-' + k), x, y, r, p;
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) { r = Math.sqrt((x - R) * (x - R) + (y - R) * (y - R)) / (R - 2); p = hsv((Math.atan2(y - R, x - R) * 180 / Math.PI + 360) % 360, Math.min(1, r), 1); full.push(p[0], p[1], p[2]); im.data[(y * N + x) * 4 + 3] = Math.max(0, Math.min(255, (1 - r) * (R - 2) * 255 + 255)); }
+    function draw() {
+      var v = Math.max(0.22, w.v), i, j, a = w.h * Math.PI / 180, q = w.s * (R - 14), m = im.data; // never fully black, so the hues stay visible
+      for (i = j = 0; j < m.length; i += 3, j += 4) { m[j] = full[i] * v; m[j + 1] = full[i + 1] * v; m[j + 2] = full[i + 2] * v; }
+      g.putImageData(im, 0, 0); g.beginPath(); g.arc(R + Math.cos(a) * q, R + Math.sin(a) * q, 11, 0, 7); g.fillStyle = hexOf(hsv(w.h, w.s, w.v)); g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); g.beginPath(); g.arc(R + Math.cos(a) * q, R + Math.sin(a) * q, 13.5, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
+    }
+    function put(end) { w.hex = hexOf(hsv(w.h, w.s, w.v)); draw(); setHue(k, w.hex, end); }
+    bar.value = Math.round(w.v * 100); bar._go = function (v, end) { w.v = v / 100; w.set = true; put(end); };
+    drag(c, function (px, py, end) { var dx = px * N - R, dy = py * N - R, q = Math.sqrt(dx * dx + dy * dy); if (w.v < 0.35 && !w.set) { w.v = 0.65; bar.value = 65; } if (q > 3) w.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; w.s = q < 5 ? 0 : Math.min(1, q / (R - 14)); put(end); });
+    draw(); var dip = document.getElementById('dip-' + k);
+    if (dip) Photo.fromData(d.photo, function (src) {
+      var o = dip.getContext('2d'); dip.width = src.width; dip.height = src.height; o.drawImage(src, 0, 0); var data = o.getImageData(0, 0, src.width, src.height).data, W = src.width, H = src.height, ring = Math.max(W, H) / 16;
+      drag(dip, function (px, py, end) {
+        var cx = Math.round(px * W), cy = Math.round(py * H), s = [0, 0, 0], n = 0, rad = Math.max(2, Math.round(W / 130)), x, y, i;
+        for (y = Math.max(0, cy - rad); y <= Math.min(H - 1, cy + rad); y++) for (x = Math.max(0, cx - rad); x <= Math.min(W - 1, cx + rad); x++) { i = (y * W + x) * 4; if (data[i + 3] > 200) { n++; s[0] += data[i]; s[1] += data[i + 1]; s[2] += data[i + 2]; } }
+        if (!n) { if (end) render(true); return; } var hx = hexOf(s.map(function (v) { return v / n; })), t = toHsv(hx); w.h = t.h; w.s = t.s; w.v = t.v; w.hex = hx; bar.value = Math.round(w.v * 100); draw();
+        o.clearRect(0, 0, W, H); o.drawImage(src, 0, 0); o.beginPath(); o.arc(cx, cy, ring, 0, 7); o.lineWidth = ring / 2.5; o.strokeStyle = hx; o.stroke(); o.beginPath(); o.arc(cx, cy, ring * 1.25, 0, 7); o.lineWidth = Math.max(1, W / 200); o.strokeStyle = '#fff'; o.stroke();
+        setHue(k, hx, end);
+      });
+    });
+  }
   function hues() {
     var d = S.draft, m = d.mine || '';
     function row(k, act, name, id, hex, fold) {
       var auto = d.photo && id && hex && m.indexOf(k) < 0, open = S.fold[fold] || !d.photo && k === 'm';
-      return '<label>' + name + '</label><div class="hue">' + (id ? '<i style="background:' + (hex || Engine.color(id).hex) + '"></i>' : '') + '<span><b>' + (id ? Engine.color(id).name : 'None') + '</b>' + (auto ? '<small>From the photo</small>' : '') + '</span>' +
-        (d.photo || k === 'a' ? btn('fold', open ? 'Close' : id ? 'Change' : 'Add one', 'link', fold) : '') + (k === 'a' && id ? btn('accent', 'Remove', 'link', '') : '') + (d.photo && S.base && (m.indexOf(k) >= 0 || k === 'm' && !hex) ? btn('repick', 'Use the photo', 'link', k) : '') + '</div>' + (open ? swatches(act, id) : '');
+      return '<label>' + name + '</label><div class="hue" id="hue-' + k + '">' + (id || open ? '<i style="background:' + (id ? hex || Engine.color(id).hex : 'none') + '"></i>' : '') + '<span><b>' + (id ? Engine.color(id).name : 'None') + '</b>' + (auto ? '<small>From the photo</small>' : '') + '</span>' +
+        (d.photo || k === 'a' ? btn('fold', open ? 'Done' : id ? 'Change' : 'Add one', 'link', fold) : '') + (k === 'a' && id ? btn('accent', 'Remove', 'link', '') : '') + (d.photo && S.base && (m.indexOf(k) >= 0 || k === 'm' && !hex) ? btn('repick', 'Use the photo', 'link', k) : '') + '</div>' + (open ? mixer(k) + swatches(act, id) : '');
     }
     return row('m', 'color', 'Main color', d.color, d.hex, 'main') + row('a', 'accent', 'Accent color, like laces or a logo', d.accent, d.ahex, 'acc');
   }
@@ -410,7 +460,7 @@
     var y = window.pageYOffset, a = document.activeElement, typing = a && a.tagName === 'INPUT' && a.id ? { id: a.id, v: a.value } : null, el;
     var slid = {}; each('.tabs', function (n) { slid[n.getAttribute('data-tabs')] = n.scrollLeft; }); var navX = nav.scrollLeft;
     main.innerHTML = S.draft ? edit() : S.tab === 'today' ? today() : S.tab === 'room' ? room() : S.tab === 'wardrobe' ? wardrobe() : S.tab === 'saved' ? saved() : S.tab === 'calendar' ? calendar() : S.tab === 'stats' ? stats() : settings();
-    if (S.trace) startTrace(); if (S.cropping) startCrop();
+    if (S.trace) startTrace(); if (S.cropping) startCrop(); if (S.draft) { startMixer('m'); startMixer('a'); }
     nav.style.display = S.draft ? 'none' : ''; document.body.className = S.draft ? 'editing' : '';
     nav.innerHTML = [['today', 'Today'], ['room', 'Dress up'], ['wardrobe', 'Wardrobe'], ['saved', 'Saved'], ['calendar', 'Calendar'], ['stats', 'Stats'], ['settings', 'Settings']].map(function (t) { return '<button type="button" data-act="tab" data-arg="' + t[0] + '"' + (S.tab === t[0] ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
     if (keep && typing && typing.id && (el = document.getElementById(typing.id))) { el.value = typing.v; el.focus(); }
@@ -581,7 +631,7 @@
     tab: function (a) { S.tab = a; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
     date: function (a) { S.date = a; S.result = null; render(true); },
     'photo-edit': openPhoto, 'photo-done': function () { donePhoto(false); }, 'photo-cancel': function () { donePhoto(true); },
-    fold: function (a) { S.fold[a] = !S.fold[a]; render(true); },
+    fold: function (a) { S.fold[a] = !S.fold[a]; if (a === 'main') S.fold.acc = false; if (a === 'acc') S.fold.main = false; render(true); },
     'more-styles': function () { S.moreStyles = !S.moreStyles; render(true); },
     style: function (a) { S.set.style = a; S.moreStyles = false; S.result = null; saveSet(); render(true); },
     pick: function (a) { S.pick = +a; render(true); },
@@ -711,7 +761,7 @@
   });
   document.addEventListener('input', function (e) {
     var f = e.target.getAttribute('data-f');
-    if (e.target.id === 'strength') slide(+e.target.value);
+    if (e.target.id === 'strength') slide(+e.target.value); if (e.target._go) e.target._go(+e.target.value);
     if (e.target.getAttribute('data-look')) lookSlide(e.target.getAttribute('data-look'), +e.target.value);
     if (f && S.draft) S.draft[f] = e.target.value;
     if (S.trip && e.target.getAttribute('data-t')) S.trip[e.target.getAttribute('data-t')] = e.target.value;
@@ -724,7 +774,7 @@
     if (t.id === 'photo' && t.files[0]) return loadPhoto(t.files[0]);
     // A typed product name also says what the piece is.
     if (t.id === 'f-name' && S.draft && S.isNew && !S.typed) { var g = Products.guess(t.value); if (g.type && (g.type !== S.draft.type || g.rise)) setTimeout(function () { if (S.draft && !S.typed) { if (g.type !== S.draft.type) setType(g.type); if (g.rise && S.draft.cat === 'bottom') S.draft.rise = g.rise; render(true); } }, 250); }
-    if (t.id === 'strength' && S.draft) slide(+t.value, true);
+    if (t.id === 'strength' && S.draft) slide(+t.value, true); if (t._go && S.draft) t._go(+t.value, true);
     if (t.getAttribute('data-look') && S.draft) lookSlide(t.getAttribute('data-look'), +t.value, true);
   });
 
