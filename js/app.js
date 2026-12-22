@@ -345,10 +345,10 @@
     var d = S.draft, w = ['Very light', 'Light', 'Medium', 'Warm', 'Very warm'];
     if (S.cropping) return '<header class="top"><h1>Crop</h1></header><p>Drag the corners or edges. Drag inside the box to move it.</p><canvas id="crop"></canvas><div class="row">' + btn('crop-ok', 'Done') + btn('crop-all', 'Whole photo', 'btn ghost') + btn('crop-off', 'Cancel', 'btn ghost') + '</div>';
     if (S.trace) return '<header class="top"><h1>Circle the piece</h1></header><p>Draw a loose loop around the piece with your finger, in one go. The app finds the exact edge inside it.</p><canvas id="trace"></canvas><div class="row">' + btn('trace-off', 'Cancel', 'btn ghost') + '</div>';
+    if (S.photoEdit) return photoEditor();
     var h = '<header class="top">' + (S.isNew ? head('Add', 'a piece') : head(esc(title(d)))) + btn('cancel', 'Close', 'link') + '</header><div class="edit"><div class="shot"><div class="ph big">' + (d.photo ? pic(d) : '<span class="nopic plain">Add a photo<small>or paste the shop\'s picture</small></span>') + '</div>' + (S.busy ? '<p><strong>' + esc(S.busy) + '</strong></p>' : '') +
       '<label class="btn file">' + (d.photo ? 'Change photo' : 'Take or choose a photo') + '<input id="photo" type="file" accept="image/*"></label>' + btn('paste', 'Paste picture or link', 'btn ghost wide') +
-      (d.photo ? '<div class="row mid">' + (S.raw && !S.precut ? chip('cut', '', 'Remove background', d.cut) + btn('trace', 'Circle it by finger', 'link') : '') + (S.raw ? btn('crop', 'Crop', 'link') : '') + '</div>' : '') +
-      (S.raw && d.photo && !S.precut ? '<div class="slide"><label for="strength">How much background to remove</label><input id="strength" type="range" min="-100" max="100" step="5" value="' + Math.round((S.strength || 0) * 100) + '"><div class="ends"><span>Less</span><span>More, shadows too</span></div></div>' : '') + (S.raw && d.photo ? lookBox() : '') +
+      (d.photo ? btn('photo-edit', 'Edit photo', 'btn ghost') : '') +
       '<p class="soft"><b>From a shop:</b> touch and hold the product picture in Safari, tap Copy, then tap Paste here. Pick the picture without a model.</p><p class="soft"><b>From an iPhone:</b> touch and hold the piece in your photo, tap Copy Subject, then send it to this iPad.</p></div>' +
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
@@ -389,7 +389,7 @@
 
   function usePhoto(cv, cut, careful) {
     var c = cut ? Photo.cutout(cv, careful && /top|layer|coat|dress/.test(S.draft.cat), S.strength || 0) : null;
-    take(c || cv, !!c); if (cut && !c) toast('Kept your photo as it is, because the background could not be removed cleanly. Try the slider, or Circle it by finger.');
+    take(c || cv, !!c); if (cut && !c) toast('Kept your photo as it is, because the background could not be removed cleanly. Tap Edit photo to fix it.');
     return c || cv;
   }
   // The photo follows the slider. Only the picture changes, so the slider is never interrupted.
@@ -406,7 +406,7 @@
   // full: the whole photo. rect: the part kept by cropping. raw: that part. base: raw with its background removed or not.
   // Color changes are always made from base, so moving a slider back and forth never wears the photo out.
   var LOOKS = [['bright', 'Brightness'], ['contrast', 'Contrast'], ['sat', 'Saturation'], ['warm', 'Cooler or warmer']], lookT = 0;
-  function noPhoto() { clearTimeout(slideT); clearTimeout(lookT); S.full = S.raw = S.base = S.loop = S.cropping = null; S.precut = S.low = false; S.strength = 0; S.look = {}; S.rect = { x: 0, y: 0, w: 1, h: 1 }; }
+  function noPhoto() { S.photoEdit = false; S.kept = null; clearTimeout(slideT); clearTimeout(lookT); S.full = S.raw = S.base = S.loop = S.cropping = null; S.precut = S.low = false; S.strength = 0; S.look = {}; S.rect = { x: 0, y: 0, w: 1, h: 1 }; }
   function bake(size) {
     if (!S.base) return; var p = Photo.pack(S.base.cv, S.base.cut, size, S.look), d = S.draft, im = document.querySelector('.shot .ph img');
     d.photo = p.photo; d.ratio = p.ratio; d.cut = p.cut; S.low = !!size; if (im) im.src = p.photo;
@@ -417,8 +417,25 @@
     clearTimeout(lookT); if (end) bake(); else lookT = setTimeout(function () { if (S.draft) bake(320); }, 30);
   }
   function fold(k, name) { return '<button type="button" class="fold' + (S.fold[k] ? ' open' : '') + '" aria-expanded="' + !!S.fold[k] + '" data-act="fold" data-arg="' + k + '">' + name + '</button>'; }
-  function lookBox() {
-    return fold('color', 'Match the real color') + (!S.fold.color ? '' : '<div class="slide">' + LOOKS.map(function (l) { var v = S.look[l[0]] || 0; return '<label for="l-' + l[0] + '">' + l[1] + '<span id="v-' + l[0] + '">' + (v > 0 ? '+' : '') + v + '</span></label><input id="l-' + l[0] + '" data-look="' + l[0] + '" type="range" min="-100" max="100" step="2" value="' + v + '">'; }).join('') + btn('look-reset', 'Reset colors', 'link') + '</div>');
+  function photoEditor() {
+    var d = S.draft, own = S.raw && !S.precut;
+    return '<header class="top">' + head('Edit', 'photo') + '<div class="row">' + btn('photo-cancel', 'Cancel', 'link') + btn('photo-done', 'Done') + '</div></header><div class="edit retouch"><div class="shot"><div class="ph big">' + pic(d) + '</div></div><div class="f">' +
+      (S.raw ? '<h2>Crop</h2><div class="row">' + btn('crop', 'Crop photo', 'btn ghost') + '</div>' : '<p class="soft">Opening the photo</p>') +
+      (own ? '<h2>Background</h2><div class="row">' + chip('cut', '', 'Remove background', d.cut) + btn('trace', 'Circle it by finger', 'link') + '</div><div class="slide"><label for="strength">How much to remove</label><input id="strength" type="range" min="-100" max="100" step="5" value="' + Math.round((S.strength || 0) * 100) + '"><div class="ends"><span>Less</span><span>More, shadows too</span></div></div>'
+        : S.raw && d.cut ? '<h2>Background</h2><p class="soft">Already removed. To do it again, go back and choose the original photo.</p>' : '') +
+      (S.raw ? '<h2>Color</h2><div class="slide">' + LOOKS.map(function (l) { var v = S.look[l[0]] || 0; return '<label for="l-' + l[0] + '">' + l[1] + '<span id="v-' + l[0] + '">' + (v > 0 ? '+' : '') + v + '</span></label><input id="l-' + l[0] + '" data-look="' + l[0] + '" type="range" min="-100" max="100" step="2" value="' + v + '">'; }).join('') + btn('look-reset', 'Reset colors', 'link') + '</div>' : '') + '</div></div>';
+  }
+  // Cancel puts back exactly what was there when the editor was opened.
+  var PHOTO = ['full', 'raw', 'base', 'loop', 'precut', 'strength', 'rect'], PIECE = ['photo', 'ratio', 'cut', 'on', 'color'];
+  function openPhoto() {
+    var k = S.kept = { s: {}, d: {}, look: copy(S.look), guessed: S.guessed }; PHOTO.forEach(function (n) { k.s[n] = S[n]; }); PIECE.forEach(function (n) { k.d[n] = S.draft[n]; });
+    S.formY = window.pageYOffset; S.photoEdit = true; render();
+  }
+  function donePhoto(undo) {
+    var k = S.kept; clearTimeout(slideT); clearTimeout(lookT);
+    if (undo && k) { if (k.s.raw) PHOTO.forEach(function (n) { S[n] = k.s[n]; }); PIECE.forEach(function (n) { S.draft[n] = k.d[n]; }); S.look = k.look; S.guessed = k.guessed; S.low = false; auto(); }
+    else if (S.low) bake();
+    S.photoEdit = false; S.kept = null; render(); window.scrollTo(0, S.formY || 0);
   }
   function setCrop(r) {
     var o = S.rect; S.loop = S.loop && S.loop.map(function (p) { return [(o.x + p[0] * o.w - r.x) / r.w, (o.y + p[1] * o.h - r.y) / r.h]; });
@@ -523,6 +540,7 @@
   var A = {
     tab: function (a) { S.tab = a; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
     date: function (a) { S.date = a; S.result = null; render(true); },
+    'photo-edit': openPhoto, 'photo-done': function () { donePhoto(false); }, 'photo-cancel': function () { donePhoto(true); },
     fold: function (a) { S.fold[a] = !S.fold[a]; render(true); },
     'more-styles': function () { S.moreStyles = !S.moreStyles; render(true); },
     style: function (a) { S.set.style = a; S.moreStyles = false; S.result = null; saveSet(); render(true); },
