@@ -25,6 +25,6 @@ Tests, using the JavaScript engine built into macOS:
     /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tests/engine.test.js
 
 ## Tracking and products
-- Days worn or planned, trips, prices, wash counts and your own photo are stored on the device and included in backups.
+- Days worn or planned, trips, prices and wash counts are stored on the device and included in backups.
 - Product links are read through microlink.io (small free allowance, blocked by some shops). Pasting the shop's picture always works as the alternative.
 - `js/track.js` holds dates, wash rules and statistics. `js/products.js` holds link lookup.

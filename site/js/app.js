@@ -3,10 +3,10 @@
   'use strict';
   var S = {
     tab: 'today', items: [], looks: [], days: [], trips: [], body: null,
-    set: { style: 'minimal', place: null, unit: 'c', view: 'flat', cur: '$', nope: [], manual: null, lastBackup: 0 }, wx: null, wxErr: '', wxBusy: false,
+    set: { style: 'minimal', place: null, unit: 'c', cur: '$', nope: [], manual: null, lastBackup: 0 }, wx: null, wxErr: '', wxBusy: false,
     date: Track.key(new Date()), seed: Date.now() % 1e6, pick: 0, result: null, must: null,
     filter: 'all', q: '', draft: null, isNew: false, places: null, pics: null, lookId: null, room: {}, roomCat: 'top',
-    month: null, calDay: null, tripId: null, trip: null, trace: null, sel: null, busy: ''
+    month: null, calDay: null, tripId: null, trip: null, trace: null, busy: ''
   };
   var main = document.getElementById('main'), nav = document.getElementById('nav'), toastEl = document.getElementById('toast'), toastT;
 
@@ -93,33 +93,7 @@
       var q = pos[k]; return by[k] ? '<span style="left:' + q[0] + '%;top:' + q[1] + '%;width:' + q[2] + '%;height:' + q[3] + '%">' + pic(by[k]) + '</span>' : '';
     }).join('') + '</span>';
   }
-  // First guess for where a piece sits on a full-body photo: middle, top edge and height in percent. You can drag it.
-  function spot(i) {
-    var t = i.type, c = i.cat;
-    if (i.on) return i.on;
-    if (c === 'top') return { x: 50, y: 14, h: 32 }; if (c === 'layer') return { x: 50, y: 13, h: 35 };
-    if (c === 'coat') return { x: 50, y: 13, h: /trench|woolcoat|raincoat/.test(t) ? 60 : 36 };
-    if (c === 'dress') return { x: 50, y: 14, h: t === 'jumpsuit' ? 80 : 58 };
-    if (c === 'bottom') return { x: 50, y: 40, h: t === 'shorts' || t === 'miniskirt' ? 22 : t === 'midiskirt' ? 40 : 57 };
-    if (c === 'shoes') return { x: 50, y: 91, h: 9 }; if (c === 'bag') return { x: 76, y: 47, h: 17 };
-    return t === 'hat' || t === 'cap' ? { x: 50, y: -1, h: 8 } : t === 'sunglasses' ? { x: 50, y: 5, h: 3 } : t === 'belt' ? { x: 50, y: 40, h: 4 } : { x: 50, y: 13, h: 15 };
-  }
-  function onMe(items) {
-    var b = S.body, by = {}, h; items.forEach(function (i) { by[i.cat] = i; });
-    h = '<div class="mebox" style="padding-top:' + (100 / b.ratio) + '%"><img class="me" src="' + b.photo + '" alt="You">';
-    ['shoes', 'bottom', 'top', 'dress', 'layer', 'coat', 'extra', 'bag'].forEach(function (k) {
-      var i = by[k], p; if (!i || !i.photo || !i.cut) return;
-      p = spot(i); h += '<img class="piece' + (S.sel === i.id ? ' picked' : '') + '" draggable="false" data-id="' + esc(i.id) + '" src="' + i.photo + '" alt="' + esc(title(i)) + '" style="' + place(p, i, b) + '">';
-    });
-    return h + '</div>';
-  }
-  function place(p, i, b) { var w = p.h * (i.ratio || 1) / b.ratio; return 'left:' + (p.x - w / 2) + '%;top:' + p.y + '%;width:' + w + '%;height:' + p.h + '%'; }
-  function stage(items) {
-    var me = S.set.view === 'me' && S.body, no = me ? items.filter(function (i) { return !i.photo || !i.cut; }) : [];
-    return '<div class="stage">' + (me ? onMe(items) + '<div class="row mid">' + (S.sel && byId(S.sel) ? btn('size', 'Smaller', 'btn ghost', '-1') + btn('size', 'Bigger', 'btn ghost', '1') : '<span class="soft">Drag a piece to place it on you</span>') + '</div>' +
-      (no.length ? '<p class="soft">Not shown, no cut-out photo: ' + no.map(function (i) { return esc(title(i)); }).join(', ') + '</p>' : '') : flat(items)) +
-      '<div class="row mid">' + chip('view', 'flat', 'Laid out', !me) + chip('view', 'me', S.body ? 'On my photo' : 'Add my photo', me) + '</div></div>';
-  }
+  function stage(items) { return '<div class="stage">' + flat(items) + '</div>'; }
   function dayEntries(k) { return S.days.filter(function (d) { return d.date === k; }); }
   function live(l) { return l.items.map(byId).filter(Boolean); }
   function wearLabel() { return S.date > today0() ? 'Plan for ' + dayName(S.date) : S.date === today0() ? 'Wear this' : 'I wore this'; }
@@ -148,7 +122,7 @@
   function fill(items) { S.room = {}; items.forEach(function (i) { S.room[i.cat] = i.id; }); }
   function room() {
     var on = worn(), l = S.items.filter(function (i) { return i.cat === S.roomCat; }).sort(function (a, b) { return b.added - a.added; });
-    var h = '<header class="top"><h1>Dressing room</h1>' + (on.length ? btn('room-clear', 'Take everything off', 'link') : '') + '</header><section class="look"><div class="stick">' + (on.length || (S.body && S.set.view === 'me') ? stage(on) : '<div class="stage"><p class="soft pad">Tap pieces to build a look. They appear here.</p></div>') + '</div><div class="info">';
+    var h = '<header class="top"><h1>Dressing room</h1>' + (on.length ? btn('room-clear', 'Take everything off', 'link') : '') + '</header><section class="look"><div class="stick">' + (on.length ? stage(on) : '<div class="stage"><p class="soft pad">Tap pieces to build a look. They appear here.</p></div>') + '</div><div class="info">';
     h += '<div class="chips">' + Engine.CATS.map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
     h += l.length ? '<div class="tiles">' + l.map(function (i) {
       var is = S.room[i.cat] === i.id;
@@ -281,7 +255,6 @@
   function canFile() { return 'download' in document.createElement('a') || !!navigator.canShare; }
   function settings() {
     var m = S.set.manual, h = '<header class="top"><h1>Settings</h1></header>';
-    h += '<section class="panel"><h2>Your photo</h2><div class="you">' + (S.body ? '<div class="face"><img src="' + S.body.photo + '" alt="You"></div>' : '') + '<div><p>Add a full-body photo of yourself and outfits can be shown on it. Stand straight, arms slightly away from your body, in fitted clothes, in front of a plain wall.</p><p class="soft">Your clothes are laid over the photo, exactly as photographed. It shows how pieces go together, not how they fit. The photo stays on this device.</p><div class="row"><label class="btn file">' + (S.body ? 'Change photo' : 'Add my photo') + '<input id="body" type="file" accept="image/*"></label>' + (S.body ? btn('body-del', 'Remove', 'btn ghost') : '') + '</div></div></div></section>';
     h += '<section class="panel"><h2>Weather</h2><p>' + (m ? 'Set by hand' : S.set.place ? 'Using ' + esc(S.set.place.name) + (S.set.place.region ? ', ' + esc(S.set.place.region) : '') : 'No place chosen yet') + '</p><div class="row"><input id="city" type="text" autocorrect="off" placeholder="City" aria-label="City">' + btn('city', 'Search') + btn('locate', 'Use my location', 'btn ghost') + '</div>';
     if (S.places) h += S.places.length ? '<div class="list">' + S.places.map(function (p, i) { return btn('place', '<b>' + esc(p.name) + '</b> ' + esc(p.region), 'li', i); }).join('') + '</div>' : '<p class="soft">No city found with that name.</p>';
     h += '<div class="row">' + chip('manual', '', 'Set by hand', !!m) + (m ? btn('t-', 'Colder', 'btn ghost') + '<strong class="big">' + deg(m.t) + '</strong>' + btn('t+', 'Warmer', 'btn ghost') + chip('t-rain', '', 'Rain', m.rain) : '') + '</div><div class="row">' + chip('unit', 'c', 'Celsius', S.set.unit === 'c') + chip('unit', 'f', 'Fahrenheit', S.set.unit === 'f') + '</div></section>';
@@ -411,7 +384,7 @@
   function saveTrip(t) { Store.write([['put', 'trip:' + t.id, t]], function (e) { if (e) saveFail(e); render(true); }); }
   function mark() { S.set.lastBackup = Date.now(); saveSet(); }
   var A = {
-    tab: function (a) { S.tab = a; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; S.sel = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
+    tab: function (a) { S.tab = a; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
     date: function (a) { S.date = a; S.result = null; render(true); },
     style: function (a) { S.set.style = a; S.result = null; saveSet(); render(true); },
     pick: function (a) { S.pick = +a; render(true); },
@@ -419,10 +392,6 @@
     unmust: function () { S.must = null; S.result = null; render(true); },
     wear: function () { wear(S.result.outfits[S.pick].items); },
     'save-look': function () { keep(S.result.outfits[S.pick].items); },
-    view: function (a) { if (a === 'me' && !S.body) { S.tab = 'settings'; return render(); } S.set.view = a; S.sel = null; saveSet(); render(true); },
-    size: function (a) {
-      var i = byId(S.sel), p; if (!i) return; i = copy(i); p = copy(spot(i)); var n = Math.min(150, Math.max(2, p.h * (a > 0 ? 1.05 : 0.95))); p.y += (p.h - n) / 2; p.h = n; i.on = p; putOn(i);
-    },
     nope: function () { S.set.nope = S.set.nope.concat([Engine.mixKey(S.result.outfits[S.pick].items)]).slice(-300); S.result = null; saveSet(); render(true); toast('You will not see that combination again.'); },
     'nope-clear': function () { S.set.nope = []; S.result = null; saveSet(); render(true); },
     did: function (a) { var p = S.days.filter(function (d) { return d.id === a; })[0], n; if (!p) return; n = copy(p); n.done = true; commit(n, live(p), false, [], 'Noted.'); },
@@ -444,7 +413,6 @@
     pack: function (a) { var t = tripBy(S.tripId); if (t.packed[a]) delete t.packed[a]; else t.packed[a] = true; saveTrip(t); },
     'trip-del': function (a) { if (window.confirm('Delete this trip and its packing list?')) Store.write([['del', 'trip:' + a]], function (e) { if (e) return saveFail(e); S.trips = S.trips.filter(function (t) { return t.id !== a; }); S.tripId = null; render(); }); },
     cur: function (a) { S.set.cur = a; saveSet(); render(true); },
-    'body-del': function () { if (window.confirm('Remove your photo from this app?')) Store.write([['del', 'body']], function (e) { if (e) return saveFail(e); S.body = null; S.set.view = 'flat'; saveSet(); render(true); }); },
     paste: paste, lookup: function () { lookup(S.draft.link); }, after: function (a) { S.draft.after = +a; render(true); },
     trace: function () { if (S.raw) { S.trace = S.raw; render(); } else Photo.fromData(S.draft.photo, function (c) { if (S.draft) { S.trace = c; render(); } }); }, 'trace-off': function () { S.trace = null; render(); },
     swap: function () { fill(S.result.outfits[S.pick].items); S.tab = 'room'; render(); },
@@ -513,7 +481,6 @@
     'pics-done': function () { S.pics = null; mark(); render(true); }
   };
 
-  function putOn(i) { Store.write([['put', 'item:' + i.id, i]], function (e) { if (e) saveFail(e); }); S.items = S.items.map(function (o) { return o.id === i.id ? i : o; }); if (S.result) S.result.outfits.forEach(function (o) { o.items = o.items.map(function (x) { return byId(x.id) || x; }); }); render(true); }
   function restore(files) {
     var all = { items: [], looks: [], days: [], trips: [], body: null }, kinds = { items: 'item:', looks: 'look:', days: 'day:', trips: 'trip:' }, i = 0;
     (function next() {
@@ -532,19 +499,6 @@
     })();
   }
 
-  // Drag clothes into place on your photo.
-  var drag = null;
-  document.addEventListener('pointerdown', function (e) {
-    var n = e.target, i; if (!n.classList || !n.classList.contains('piece')) return; i = byId(n.getAttribute('data-id')); if (!i) return;
-    e.preventDefault(); drag = { n: n, i: i, p: copy(spot(i)), x: e.clientX, y: e.clientY, b: n.parentNode.getBoundingClientRect(), q: null, id: e.pointerId };
-  });
-  document.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id) return; var p = copy(drag.p); p.x += (e.clientX - drag.x) / drag.b.width * 100; p.y += (e.clientY - drag.y) / drag.b.height * 100;
-    drag.q = p; drag.n.setAttribute('style', place(p, drag.i, S.body));
-  });
-  document.addEventListener('pointerup', function (e) { if (!drag || e.pointerId !== drag.id) return; var d = drag, i = copy(d.i); drag = null; S.sel = i.id; if (d.q) { i.on = d.q; putOn(i); } else render(true); });
-  document.addEventListener('pointercancel', function () { if (drag) { drag = null; render(true); } });
-
   document.addEventListener('click', function (e) {
     var n = e.target; while (n && n !== document && !(n.getAttribute && n.getAttribute('data-act'))) n = n.parentNode;
     if (n && n !== document && A[n.getAttribute('data-act')]) A[n.getAttribute('data-act')](n.getAttribute('data-arg'));
@@ -560,14 +514,6 @@
     var t = e.target;
     if (t.id === 'restore' && t.files.length) return restore(Array.prototype.slice.call(t.files));
     if (t.id === 'photo' && t.files[0]) return loadPhoto(t.files[0]);
-    if (t.id === 'body' && t.files[0]) {
-      toast('Preparing your photo');
-      Photo.load(t.files[0], function (err, cv) {
-        if (err) return toast(err.message);
-        var c = Photo.cutout(cv), b = Photo.pack(c || cv, !!c, 1000);
-        Store.write([['put', 'body', b]], function (e2) { if (e2) return saveFail(e2); S.body = b; S.set.view = 'me'; saveSet(); render(true); toast('Added. Open Dress up to try clothes on it.'); });
-      });
-    }
   });
 
   // Mounted screens stay open for days, so keep the forecast current.
