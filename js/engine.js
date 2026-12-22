@@ -387,8 +387,21 @@ var Engine = (function () {
     return s;
   }
 
+  // Which colors go together. Two real colors only pair up when they are listed here; anything else is a clash.
+  var FRIENDS = pairs('blue lightblue, lightblue pink, lightblue burgundy, lightblue lilac, lightblue olive, lightblue yellow, lightblue teal, green pink, green sage, green olive, sage pink, sage lilac, sage burgundy, sage olive, olive burgundy, olive orange, olive pink, olive yellow, pink red, pink burgundy, pink hotpink, pink lilac, pink purple, pink teal, red burgundy, lilac purple, orange yellow, orange burgundy');
+  // Neutrals that do not go with everything. CLASH is ruled out like two clashing colors, WEAK only loses to a better match.
+  var CLASH = pairs('black blue, black navy, black brown, black teal, black lightblue, brown purple, brown hotpink, brown black, navy purple, navy teal, denim teal, denim blue, camel hotpink, camel purple, grey brown'),
+    WEAK = pairs('black denim, black camel, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, beige yellow, grey camel, grey olive, grey navy, midgrey olive, midgrey camel, brown burgundy');
+  function pairs(s) { var m = {}; s.split(', ').forEach(function (p) { p = p.split(' '); m[p[0] + ' ' + p[1]] = m[p[1] + ' ' + p[0]] = 1; }); return m; }
+  // 2: clash, 1: not the best match, 0: fine
+  function clash(a, b) {
+    var k = a + ' ' + b; if (a === b) return 0;
+    if (!color(a).neutral && !color(b).neutral) return FRIENDS[k] ? 0 : 2;
+    return CLASH[k] ? 2 : WEAK[k] ? 1 : 0;
+  }
+
   function colorScore(items) {
-    var accents = [], patterned = 0, ids = {}, count = 0, s = 0, i, j, d, c, worst = 0;
+    var accents = [], patterned = 0, ids = {}, count = 0, s = 0, i, j, d, c, bad = 0, weak = 0, all;
     for (i = 0; i < items.length; i++) {
       c = color(items[i].color);
       if (!ids[c.id]) { ids[c.id] = 1; count++; if (!c.neutral) accents.push(c); }
@@ -396,18 +409,13 @@ var Engine = (function () {
     }
     if (accents.length === 0) s += 1;
     else if (accents.length === 1) s += 1.4;
-    else {
-      for (i = 0; i < accents.length; i++) for (j = i + 1; j < accents.length; j++) {
-        d = Math.abs(accents[i].hue - accents[j].hue); if (d > 180) d = 360 - d;
-        worst = Math.max(worst, d);
-      }
-      s += worst <= 40 ? 0.6 : worst >= 150 ? -1.2 : -2.2;
-      if (accents.length > 2) s -= 2.5;
-    }
+    else s += accents.length === 2 ? 0.3 : -2.5;
+    all = Object.keys(ids);
+    for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) { d = clash(all[i], all[j]); if (d === 2) bad++; else if (d) weak++; }
+    if (accents.length > 2) bad++; // three real colors at once is too much, even when each pair works
+    s -= bad * 4 + weak * 0.9;
     if (count > 4) s -= (count - 4) * 0.8;
     if (count === 1 && items.length > 2) s -= 0.4;
-    if (ids.black && ids.navy) s -= 0.6;
-    if (ids.black && ids.brown) s -= 0.6;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
     s += Math.min(2, echoes(items).length) * 1.3;
     function metal(m) { return items.some(function (p) { return p.color === m || p.accent === m; }); }
@@ -417,7 +425,7 @@ var Engine = (function () {
       var a = p.accent && color(p.accent); if (!a || a.neutral || ids[a.id]) return;
       if (accents.some(function (x) { d = Math.abs(x.hue - a.hue); if (d > 180) d = 360 - d; return d > 40 && d < 150 && x.id !== color(p.color).id; })) s -= 0.5;
     });
-    return { score: s, accents: accents, patterned: patterned, count: count, ids: ids };
+    return { score: s, accents: accents, patterned: patterned, count: count, ids: ids, bad: bad };
   }
 
   function rng(seed) {
@@ -529,22 +537,23 @@ var Engine = (function () {
         var s = scoreCore(o, ctx, style) + (sh ? shoeScore(sh, ctx) : 0);
         if (!top || s > top.score) top = { o: o, score: s };
       });
-      full.push(top);
+      top.bad = colorScore(pieces(top.o)).bad; full.push(top);
     });
 
     if (opts.avoid) full = full.filter(function (f) { return opts.avoid.indexOf(mixKey(pieces(f.o))) < 0; });
     while (out.length < n && full.length) {
       full.forEach(function (f) {
-        f.adj = f.score;
+        f.adj = f.score - f.bad * 12;
         pieces(f.o).forEach(function (p) {
           if (used[p.id] && p !== must) f.adj -= used[p.id] * (p.cat === 'shoes' || p.cat === 'coat' ? 0.8 : p.cat === 'dress' ? 6 : 3);
         });
       });
       full.sort(function (a, b) { return b.adj - a.adj; });
       var pick = full.shift();
+      if (pick.bad && out.length) break; // fewer looks are better than one with clashing colors
       pieces(pick.o).forEach(function (p) { used[p.id] = (used[p.id] || 0) + 1; });
       finish(pick.o, by, ctx, must);
-      out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, reasons: reasons(pick.o, ctx, style) });
+      out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, bad: pick.bad, reasons: reasons(pick.o, ctx, style) });
     }
     return { outfits: out, missing: missing };
   }
@@ -558,6 +567,7 @@ var Engine = (function () {
       return { id: s.id, n: t + rand() * 5 };
     }).sort(function (a, b) { return b.n - a.n; }).slice(0, 12);
     list.forEach(function (s, i) { if (i >= n + 2 && looks.length >= n) return; o = {}; for (var k in opts) o[k] = opts[k]; o.count = 1; var r = suggest(items, ctx, s.id, o); first = first || r; r = r.outfits[0]; var k = r && mixKey(r.items); if (r && !taken[k]) { taken[k] = 1; r.style = s.id; looks.push(r); } });
+    if (looks.some(function (l) { return !l.bad; })) looks = looks.filter(function (l) { return !l.bad; });
     looks.sort(byScore);
     looks = looks.slice(0, n);
     return { outfits: looks, missing: first.missing };
@@ -571,7 +581,7 @@ var Engine = (function () {
     ['bag', 'extra'].forEach(function (cat) {
       var base = pieces(o), top = null;
       by[cat].forEach(function (p) {
-        var s = p._s + colorScore(base.concat([p])).score * 1.2, cosy = p.type === 'scarf' || p.type === 'hat' || p.type === 'gloves';
+        var s = p._s + colorScore(base.concat([p])).score * 1.2 - (colorScore(base.concat([p])).bad - colorScore(base).bad) * 8, cosy = p.type === 'scarf' || p.type === 'hat' || p.type === 'gloves';
         if (cosy) s += ctx.feels < 7 ? 4 : ctx.feels > 13 ? -16 : 0;
         else if (cat === 'extra' && ctx.feels < 4) s -= 1;
         if (p.type === 'sunglasses') s += ctx.sunny ? 2 : -4;
@@ -601,7 +611,8 @@ var Engine = (function () {
       names = Object.keys(c.ids).slice(0, 3).map(lower);
       r.push(names.length > 1 ? 'Calm neutrals: ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + '.' : 'One color head to toe, ' + names[0] + '.');
     } else if (c.accents.length === 1) r.push(cap(lower(c.accents[0].id)) + ' is the one color, with neutrals around it.');
-    else r.push(cap(lower(c.accents[0].id)) + ' and ' + lower(c.accents[1].id) + ' together, a bolder mix.');
+    else if (!c.bad) r.push(cap(lower(c.accents[0].id)) + ' and ' + lower(c.accents[1].id) + ' go well together.');
+    if (c.bad) r.push('The colors are not a great match, but there is nothing better for this weather in your wardrobe yet.');
     echoes(pieces(o)).slice(0, 1).forEach(function (e) { r.push('The ' + lower(e.id) + ' in the ' + typeById[e.a.type].name.toLowerCase() + ' picks up the ' + lower(e.id) + ' in the ' + typeById[e.b.type].name.toLowerCase() + '.'); });
     if (c.patterned === 1) r.push('One pattern, so everything else stays plain.');
     if (d < -2.2) { warm = 'light'; r.push('A little light for this weather, so add something warm underneath.'); }
@@ -616,7 +627,7 @@ var Engine = (function () {
   return {
     COLORS: COLORS, CATS: CATS, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
-    readColors: readColors, family: family, echoes: echoes,
+    readColors: readColors, family: family, echoes: echoes, clash: clash,
     styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey
   };
 })();
