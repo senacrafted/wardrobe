@@ -106,6 +106,13 @@ var Backup = (function () {
     };
     if (pic) r.readAsDataURL(file); else r.readAsText(file);
   }
-  function clean(kind, v) { return { item: cleanItem, look: cleanLook, day: cleanDay, trip: cleanTrip }[kind](v); }
+  // Settings from another device.
+  function cleanSet(s) {
+    var p = s && s.place, m = s && s.manual; if (!s) return null;
+    return { id: 'main', style: Engine.style(s.style) ? s.style : Engine.STYLES[0].id, unit: s.unit === 'f' ? 'f' : 'c', cur: str(s.cur, 4) || '$',
+      place: p && typeof p.lat === 'number' && typeof p.lon === 'number' ? { name: str(p.name, 80), region: str(p.region, 120), lat: num(p.lat, -90, 90, 0), lon: num(p.lon, -180, 180, 0) } : null,
+      manual: m && typeof m.t === 'number' ? { t: num(m.t, -25, 45, 18), rain: !!m.rain } : null, nope: (Array.isArray(s.nope) ? s.nope : []).filter(function (x) { return typeof x === 'string' && x.length < 600; }).slice(-300) };
+  }
+  function clean(kind, v) { return { item: cleanItem, look: cleanLook, day: cleanDay, trip: cleanTrip, set: cleanSet }[kind](v); }
   return { clean: clean, wrap: wrap, file: file, parts: parts, toPicture: toPicture, read: read, parse: parse };
 })();

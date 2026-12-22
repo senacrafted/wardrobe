@@ -58,6 +58,9 @@ function pl(l, r, b, c) { var p = Sync.plan(l, r, b, c); return Object.keys(p).f
 [[{ a: 1 }, {}, {}, {}, 'up:a', 'new here'], [{}, { a: 's' }, {}, {}, 'down:a', 'new there'], [{ a: 1 }, { a: 's' }, { a: 's' }, {}, '', 'same'], [{ a: 1 }, { a: 's' }, { a: 's' }, { a: 5 }, 'up:a', 'edited here'], [{ a: 1 }, { a: 't' }, { a: 's' }, {}, 'down:a', 'edited there'],
  [{}, { a: 's' }, { a: 's' }, { a: 5 }, 'del:a', 'deleted here'], [{ a: 1 }, {}, { a: 's' }, {}, 'drop:a', 'deleted there'], [{ a: 1 }, { a: 't' }, { a: 's' }, { a: 5 }, 'both:a', 'edited on both'], [{ a: 1 }, {}, { a: 's' }, { a: 5 }, 'up:a', 'edited here, deleted there'], [{}, { a: 't' }, { a: 's' }, { a: 5 }, 'down:a', 'deleted here, edited there'], [{}, {}, { a: 's' }, { a: 5 }, 'clear:a', 'deleted on both'], [{ a: 1 }, { a: 's' }, {}, {}, 'both:a', 'on both before first sync']
 ].forEach(function (q) { ok(pl(q[0], q[1], q[2], q[3]) === q[4], 'sync ' + q[5] + ' -> ' + pl(q[0], q[1], q[2], q[3])); });
+var ms = Sync.mergeSet({ style: 'a', place: { name: 'X' }, nope: ['1'] }, { style: 'b', place: null, nope: ['2'] }, false, true);
+ok(ms.style === 'b' && ms.place.name === 'X' && ms.nope.length === 2, 'settings merge keeps a location'); ok(Sync.mergeSet({ style: 'a', place: null, nope: [] }, { style: 'b', place: { name: 'Y' }, nope: ['2'] }, true, false).place.name === 'Y', 'location filled from the other device');
+ok(Backup.clean('set', { style: 'x', place: { lat: 'bad' }, nope: [1, 'q'] }).nope.length === 1, 'settings are checked');
 ok(Sync.hash('abc') !== Sync.hash('abd') && /^\w+$/.test(Sync.hash('')), 'photo hash');
 load('site/js/photo.js');
 function tn(p, a) { var d = Uint8ClampedArray.from(p.concat(255)); Photo.tune(d, a); return Array.prototype.slice.call(d, 0, 3); }
