@@ -264,7 +264,8 @@ var Engine = (function () {
       v = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return ('0' + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2);
     }).join('');
   }
-  function hexLab(h) { var n = parseInt(h.slice(1), 16); return lab(n >> 16, n >> 8 & 255, n & 255); }
+  var labs = {}; // the same few shades are asked for thousands of times
+  function hexLab(h) { var n; if (!labs[h]) { n = parseInt(h.slice(1), 16); labs[h] = lab(n >> 16, n >> 8 & 255, n & 255); } return labs[h]; }
   // One swatch cannot stand for a whole family, so each has more examples of what belongs to it.
   var MORE = {
     white: '#ffffff #e9e9e8 #dbdcd9', cream: '#ded9d2 #d9d2c8 #f5eedc #e8dcc0', beige: '#cdc3b8 #c8b698 #dccbb4 #b8a88f', camel: '#c19a6b #a87a45', brown: '#483f36 #352624 #4a2f20 #7a5238 #8b6f56 #3a2a22', lightgrey: '#d2d3d5 #b4b6b8',
