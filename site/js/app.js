@@ -38,9 +38,19 @@
   function saveSet(cb) { Store.write([['put', 'set', S.set]], function (e) { if (e) saveFail(e); if (cb) cb(e); }); }
 
   // ---------- weather ----------
+  var CLOUD = 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z', HIGH = 'M7 14.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.6 3.5 3.5 0 0 0 7 14.5z', MOON = 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
+    SKY = {
+      sun: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M19.2 4.8l-1.8 1.8M6.6 17.4l-1.8 1.8', moon: MOON,
+      partly: 'M8.5 20h8.7a3.4 3.4 0 0 0 .5-6.76A5.1 5.1 0 0 0 7.9 14.2 2.95 2.95 0 0 0 8.5 20zM5.3 13.2a4.2 4.2 0 1 1 7.6-3.3M9 1.8v2M1.8 9h2M3.9 3.9l1.4 1.4M14.1 3.9l-1.4 1.4', cloud: CLOUD,
+      fog: 'M7 13.5h10a3.6 3.6 0 0 0 .5-7.15A5.5 5.5 0 0 0 6.7 7.4 3.1 3.1 0 0 0 7 13.5zM4 17h16M7 20.5h10', drizzle: HIGH + 'M9 18v1.5M15 18v1.5', rain: HIGH + 'M8.5 17.5l-1.3 4M12.7 17.5l-1.3 4M16.9 17.5l-1.3 4',
+      storm: HIGH + 'M12.8 16l-2.6 3.4h3.4L11 22.8', snow: HIGH + 'M8 18v.01M12 18v.01M16 18v.01M10 21.4v.01M14 21.4v.01'
+    };
+  function sky(kind, night) { return '<svg class="sky ' + kind + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (SKY[night && kind === 'sun' ? 'moon' : night && kind === 'partly' ? 'cloud' : kind] || CLOUD) + '"/></svg>'; }
+  // An hour the way this device writes it: 3 PM or 15:00.
+  function clock(h) { return new Date(2020, 0, 1, h).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/:00(?=\s?[ap])/i, '').replace(/\s/g, '\u00a0'); }
   function context() {
     var m = S.set.manual;
-    if (m) return { feels: m.t, temp: m.t, lo: m.t, hi: m.t, rain: m.rain, snow: false, sunny: false, chance: m.rain ? 100 : 0, words: m.rain ? 'Rainy' : 'Dry', manual: true };
+    if (m) { var k = m.sky || (m.rain ? 'rain' : 'cloud'); return { feels: m.t, temp: m.t, lo: m.t, hi: m.t, rain: k === 'rain', snow: k === 'snow', sunny: k === 'sun', kind: k, chance: k === 'rain' ? 100 : 0, words: Weather.name(k), manual: true }; }
     return S.wx ? Weather.day(S.wx, S.date) : null;
   }
   function refreshWeather(force) {
@@ -63,13 +73,9 @@
     }, function () { toast('Location is not available. Search for your city instead.'); }, { timeout: 15000, maximumAge: 36e5 });
   }
 
-  function weatherBox(c) {
+  function weatherBox() {
     var h = '<section class="wx">';
-    if (c) {
-      h += '<div class="wx-t">' + deg(c.temp) + '</div><div class="wx-d"><strong>' + esc(c.words) + '</strong>' +
-        (c.manual ? '<span>Set by hand</span>' : '<span>Feels like ' + deg(c.feels) + ', from ' + deg(c.lo) + ' to ' + deg(c.hi) + '. ' + Math.round(c.chance) + '% chance of rain</span><span class="soft">' + esc(S.set.place.name) + (c.stale || S.wxErr ? ' · saved forecast, not updated' : '') + '</span>') + '</div><div class="wx-b">' +
-        btn('tab', 'Change', 'link', 'settings') + '</div>';
-    } else if (S.wxBusy) h += '<div class="wx-d"><strong>Getting the weather</strong></div>';
+    if (S.wxBusy) h += '<div class="wx-d"><strong>Getting the weather</strong></div>';
     else {
       h += '<div class="wx-d"><strong>' + (S.set.place ? 'No forecast right now' : 'What is the weather where you are?') + '</strong><span>' + esc(S.set.place ? (S.wxErr || 'The saved forecast is out of date.') : 'Outfits are matched to it.') + '</span></div><div class="wx-b">' +
         (S.set.place ? btn('wx-retry', 'Try again') : btn('locate', 'Use my location')) + btn('manual', 'Set it by hand', 'btn ghost') + (S.set.place ? '' : btn('tab', 'Search city', 'link', 'settings')) + '</div>';
@@ -115,8 +121,9 @@
   function wearLabel() { return S.date > today0() ? 'Plan for ' + dayName(S.date) : S.date === today0() ? 'Wear this' : 'I wore this'; }
   // The weather in one line. Tap it to change the place or set it by hand.
   function glance(c) {
-    return '<button type="button" class="glance" data-act="tab" data-arg="settings" aria-label="Weather, tap to change"><b>' + deg(c.temp) + '</b><span>' + esc(c.words) + (c.manual ? ', set by hand' : ', feels ' + deg(c.feels)) +
-      (c.manual ? '' : '<small>' + deg(c.lo) + ' to ' + deg(c.hi) + ', ' + Math.round(c.chance) + '% rain' + (c.stale || S.wxErr ? ', not updated' : '') + '</small>') + '</span></button>';
+    var n = c.now || c;
+    return '<button type="button" class="glance" data-act="tab" data-arg="settings">' + sky(c.wet && Weather.isWet(n.kind) ? c.kind : n.kind, n.night) + '<b>' + deg(n.temp) + '</b><span>' + esc(Weather.say(c, clock)) + (c.manual ? ', set by hand' : '') +
+      (c.manual ? '' : '<small>Feels ' + deg(c.lo) + (deg(c.lo) === deg(c.hi) ? '' : ' to ' + deg(c.hi)) + ', ' + Math.round(c.chance) + '% ' + (c.snow ? 'snow' : 'rain') + (c.windy ? ', windy' : '') + (c.stale || S.wxErr ? ', not updated' : '') + '</small>') + '</span></button>';
   }
   // Remembers which look was on screen each day, on this device only, so the next days bring something else.
   function note(items, more) {
@@ -126,10 +133,10 @@
     Store.write([['put', 'shown', S.shown]], null, true);
   }
   function today() {
-    var c = context(), t = today0(), h = '<header class="top slimtop">' + head('What to wear', S.date === today0() ? 'today' : S.date === Track.add(today0(), 1) ? 'tomorrow' : dayName(S.date, true).split(',')[0]) + (c ? glance(c) : '') + '</header><div class="chips tabs" data-tabs="days">', r, o, must, i, k, plan;
-    for (i = 0; i < 7; i++) { k = Track.add(t, i); h += chip('date', k, dayName(k), S.date === k); }
+    var c = context(), t = today0(), h = '<header class="top slimtop">' + head('What to wear', S.date === today0() ? 'today' : S.date === Track.add(today0(), 1) ? 'tomorrow' : dayName(S.date, true).split(',')[0]) + (c ? glance(c) : '') + '</header><div class="chips tabs" data-tabs="days">', r, o, must, i, k, w, plan;
+    for (i = 0; i < 7; i++) { k = Track.add(t, i); w = !S.set.manual && S.wx && Weather.day(S.wx, k); h += chip('date', k, (w ? sky(w.kind, w.night) + '<span class="sr">' + esc(w.words) + ' </span>' : '') + dayName(k), S.date === k); }
     if (S.date > Track.add(t, 6)) h += chip('date', S.date, dayName(S.date), true);
-    h += '</div>' + (c ? '' : weatherBox(c));
+    h += '</div>' + (c ? '' : weatherBox());
     plan = dayEntries(S.date).filter(function (d) { return !d.done; })[0];
     if (plan && live(plan).length) h += '<section class="panel plan"><div class="thumb">' + flat(live(plan)) + '</div><div><h2>Planned for ' + dayName(S.date) + '</h2><p>' + live(plan).map(function (x) { return esc(title(x)); }).join(', ') + '</p><div class="row">' + (S.date <= t ? btn('did', 'I wore this', 'btn', plan.id) : '') + btn('undo', 'Remove', 'btn ghost', plan.id) + '</div></div></section>';
     if (!S.items.length) return h + '<section class="empty"><h2>Start with your clothes</h2><p>Add a top, a bottom and a pair of shoes, and the first outfit appears here.</p>' + btn('add', 'Add a piece') + '</section>';
@@ -292,7 +299,7 @@
     t.days.forEach(function (d, n) { h += '<section class="panel plan"><div class="thumb">' + flat(live(d)) + '</div><div><h2>Day ' + (n + 1) + ', ' + dayName(d.date) + '</h2><p class="soft">' + esc(d.wx) + '</p><p>' + (live(d).map(function (i) { return esc(title(i)); }).join(', ') || 'Not enough clothes for an outfit.') + '</p><div class="row">' + btn('trip-again', 'Another idea', 'btn ghost', n) + (d.date <= today0() && live(d).length ? btn('trip-wore', 'I wore this', 'btn', n) : '') + '</div></div></section>'; });
     return h + '<p>' + btn('trip-del', 'Delete trip', 'link danger', t.id) + '</p>';
   }
-  function wxText(c) { return c ? (c.history ? 'Last year: ' : '') + c.words + ', ' + deg(c.lo) + ' to ' + deg(c.hi) + (c.rain ? ', rain likely' : '') : 'No weather, planned for mild'; }
+  function wxText(c) { return c ? (c.history ? 'Last year: ' : '') + c.words + ', ' + deg(c.lo) + ' to ' + deg(c.hi) : 'No weather, planned for mild'; }
   // Rewears bottoms, shoes, coats and bags so the suitcase stays small, and brings a fresh top each day.
   function tripPick(t, n, seed) {
     var bonus = {}, d = t.days[n], w = d.w || { feels: 16, lo: 13, hi: 19 };
@@ -372,7 +379,7 @@
     var m = S.set.manual, h = '<header class="top">' + head('App', 'settings') + '</header>';
     h += '<section class="panel"><h2>Weather</h2><p>' + (m ? 'Set by hand' : S.set.place ? 'Using ' + esc(S.set.place.name) + (S.set.place.region ? ', ' + esc(S.set.place.region) : '') : 'No place chosen yet') + '</p><div class="row"><input id="city" type="text" autocorrect="off" placeholder="City" aria-label="City">' + btn('city', 'Search') + btn('locate', 'Use my location', 'btn ghost') + '</div>';
     if (S.places) h += S.places.length ? '<div class="list">' + S.places.map(function (p, i) { return btn('place', '<b>' + esc(p.name) + '</b> ' + esc(p.region), 'li', i); }).join('') + '</div>' : '<p class="soft">No city found with that name.</p>';
-    h += '<div class="row">' + chip('manual', '', 'Set by hand', !!m) + (m ? btn('t-', 'Colder', 'btn ghost') + '<strong class="big">' + deg(m.t) + '</strong>' + btn('t+', 'Warmer', 'btn ghost') + chip('t-rain', '', 'Rain', m.rain) : '') + '</div><div class="row">' + chip('unit', 'c', 'Celsius', S.set.unit === 'c') + chip('unit', 'f', 'Fahrenheit', S.set.unit === 'f') + '</div></section>';
+    h += '<div class="row">' + chip('manual', '', 'Set by hand', !!m) + (m ? btn('t-', 'Colder', 'btn ghost') + '<strong class="big">' + deg(m.t) + '</strong>' + btn('t+', 'Warmer', 'btn ghost') + '</div><div class="row">' + ['sun', 'cloud', 'rain', 'snow'].map(function (k) { return chip('t-sky', k, sky(k) + Weather.name(k), (m.sky || (m.rain ? 'rain' : 'cloud')) === k); }).join('') : '') + '</div><div class="row">' + chip('unit', 'c', 'Celsius', S.set.unit === 'c') + chip('unit', 'f', 'Fahrenheit', S.set.unit === 'f') + '</div></section>';
     h += '<section class="panel"><h2>Currency</h2><div class="chips">' + ['$', '€', '£', '₺', 'CA$', 'A$'].map(function (c) { return chip('cur', c, c, S.set.cur === c); }).join('') + '</div></section>';
     h += syncBox() + '<section class="panel"><h2>Backup and moving to another device</h2><p>' + (Sync.info().on ? 'Your clothes are on this device and in your private GitHub storage.' : 'Your clothes are stored only on this device.') + ' A backup holds everything, photos and history included, and opens in this app on any iPad, phone, computer or screen.</p><p class="soft">' + (S.set.lastBackup ? 'Last backup made ' + new Date(S.set.lastBackup).toLocaleDateString() : 'No backup made on this device yet') + '</p><div class="row">' +
       (canFile() ? btn('backup-file', 'Save backup file') : btn('backup-pics', 'Make backup pictures')) + '<label class="btn ghost file">Restore a backup<input id="restore" type="file" multiple></label></div>';
@@ -688,7 +695,7 @@
     Store.write([['put', 'look:' + l.id, l]], function (e) { if (e) return saveFail(e); S.looks.push(l); toast('Look saved.'); });
   }
   function lookItems(id) { var r = []; S.looks.forEach(function (l) { if (l.id === id) r = l.items.map(byId).filter(Boolean); }); return r; }
-  function toggleManual() { var c = !S.set.manual && context(); S.set.manual = S.set.manual ? null : { t: c ? Math.round(c.feels) : 18, rain: false }; S.result = null; saveSet(); refreshWeather(); }
+  function toggleManual() { var c = !S.set.manual && context(); S.set.manual = S.set.manual ? null : { t: c ? Math.round(c.feels) : 18, rain: !!(c && c.rain), sky: !c ? 'cloud' : c.snow ? 'snow' : c.rain ? 'rain' : c.sunny ? 'sun' : 'cloud' }; S.result = null; saveSet(); refreshWeather(); }
   function saveTrip(t) { Store.write([['put', 'trip:' + t.id, t]], function (e) { if (e) saveFail(e); render(true); }); }
   function mark() { S.set.lastBackup = Date.now(); saveSet(); }
   var A = {
@@ -745,7 +752,7 @@
     manual: function () { toggleManual(); render(true); },
     't-': function () { S.set.manual.t = Math.max(-25, S.set.manual.t - 1); S.result = null; saveSet(); render(true); },
     't+': function () { S.set.manual.t = Math.min(45, S.set.manual.t + 1); S.result = null; saveSet(); render(true); },
-    't-rain': function () { S.set.manual.rain = !S.set.manual.rain; S.result = null; saveSet(); render(true); },
+    't-sky': function (a) { S.set.manual.sky = a; S.set.manual.rain = a === 'rain'; S.result = null; saveSet(); render(true); },
     unit: function (a) { S.set.unit = a; saveSet(); render(true); },
     city: function () {
       var v = document.getElementById('city').value.trim(); if (!v) return;

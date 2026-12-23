@@ -406,6 +406,7 @@ var Engine = (function () {
       if (shoe.rain) s += 3;
       else if (open || has(DELICATE, shoe.type)) s -= 4;
       else if (shoe.warmth >= 4) s += 1;
+      if (ctx.snow && shoe.warmth >= 4) s += 1.5;
     } else if (shoe.type === 'rainboots') s -= 5;
     return s;
   }
@@ -687,6 +688,8 @@ var Engine = (function () {
         if (cosy) s += ctx.feels < 7 ? 4 : ctx.feels > 13 ? -16 : 0;
         else if (cat === 'extra' && ctx.feels < 4) s -= 1;
         if (p.type === 'sunglasses') s += ctx.sunny ? 2 : -4;
+        if (p.type === 'sunhat') s += ctx.rain || ctx.snow || ctx.windy ? -16 : ctx.sunny ? 1 : -3;
+        if (ctx.windy && (p.type === 'cap' || p.type === 'buckethat')) s -= 3;
         if (!top || s > top.s) top = { p: p, s: s };
       });
       if (top && (top.p === must || top.s > 0)) o[cat] = top.p;
@@ -701,7 +704,7 @@ var Engine = (function () {
     }
     if (!by.shoes.length) m.push('Add a pair of shoes to finish the outfits.');
     if (ctx.feels < 11 && !by.coat.length) m.push('It is cold and there is no coat available in your wardrobe.');
-    else if (ctx.rain && !by.coat.some(function (c) { return c.rain; })) m.push('Rain is likely and none of your available coats is marked rain-ready. Take an umbrella.');
+    else if (ctx.rain && !by.coat.some(function (c) { return c.rain; })) m.push('Rain is likely and none of your available coats is marked rain-ready.');
     return m;
   }
 
@@ -724,7 +727,9 @@ var Engine = (function () {
     else if (d > 2.2) { warm = 'warm'; r.push('This may feel warm, so be ready to take a layer off.'); }
     else r.push(ctx.feels < 12 ? 'Layered for the cold.' : ctx.feels < 20 ? 'Right for mild weather.' : 'Light enough for the heat.');
     if (!warm && ctx.hi - ctx.lo >= 8 && (o.layer || o.coat)) r.push('It warms up during the day, and the outer layer comes off easily.');
-    if ((ctx.rain || ctx.snow) && o.coat && o.coat.rain) r.push('The coat handles rain.');
+    if ((ctx.rain || ctx.snow) && o.coat && o.coat.rain) r.push(ctx.snow ? 'The coat handles snow.' : 'The coat handles rain.');
+    else if (ctx.rain) r.push('Take an umbrella.');
+    if (o.extra && o.extra.type === 'sunglasses' && ctx.sunny) r.push('Sunny enough for sunglasses.');
     return { text: r, feels: t, style: style.name };
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }

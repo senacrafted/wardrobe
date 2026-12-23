@@ -49,6 +49,8 @@ input[type=text], input[type=date] { width: 100%; padding: 11px 13px; border: 1p
 .list { border-top: 1px solid var(--line); margin-bottom: 12px; } .li { display: block; width: 100%; padding: 14px 0; border-bottom: 1px solid var(--line); }
 
 /* weather */
+.sky { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; } .chip { position: relative; } .chip .sky { margin-right: 6px; } .sky.snow { stroke-width: 1.7; } .glance .sky { width: 30px; height: 30px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .wx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 4px 0 20px; }
 .wx-t { font: 700 44px/1 var(--serif); letter-spacing: -.03em; }
 .wx-d { flex: 1 1 240px; font-size: 15px; } .wx-d span, .wx-d strong { display: block; } .wx-d span { color: var(--soft); }
@@ -134,7 +136,7 @@ input[type=text], input[type=date] { width: 100%; padding: 11px 13px; border: 1p
 @media (min-width: 621px) { .front .info .link { padding-left: 0; } .front .seg { gap: 16px; } .front .info > .row:first-child { gap: 0 16px; } .front .acts .btn { width: 100%; } .front .key small { display: block; margin: 0; } .front .key button { padding: 7px 0; } }
 @media (max-width: 620px) {
   .front .stage { width: 100%; padding: 0; margin: 0; } .front .info { padding-top: 6px; } .front .flat { height: calc(100vh - 305px - env(safe-area-inset-top)); min-height: 400px; }
-  .slimtop h1 { font-size: 19px; } .glance { gap: 8px; font-size: 13px; } .glance small { display: none; } .glance b { font-size: 23px; }
+  .slimtop h1 { font-size: 19px; } .glance { gap: 7px; font-size: 13px; line-height: 1.2; } .glance .sky { width: 25px; height: 25px; } .glance small { display: none; } .glance b { font-size: 23px; }
 }
 .alt { display: flex; gap: 18px; }
 @media (max-width: 999px) { .slimtop { margin-top: -18px; } }

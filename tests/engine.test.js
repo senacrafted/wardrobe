@@ -1,5 +1,5 @@
 /* Run with macOS's built-in JavaScript engine, see README. */
-load('site/js/engine.js'); load('site/js/track.js'); load('site/js/products.js'); load('site/js/backup.js'); load('tests/samples.js');
+load('site/js/engine.js'); load('site/js/track.js'); load('site/js/weather.js'); load('site/js/products.js'); load('site/js/backup.js'); load('tests/samples.js');
 var fails = 0, runs = 0;
 function ok(c, m) { runs++; if (!c) { fails++; print('FAIL ' + m); } }
 function cx(f, o) { var c = { feels: f, lo: f - 3, hi: f + 3, rain: false, snow: false }; for (var k in o || {}) c[k] = o[k]; return c; }
@@ -141,4 +141,22 @@ bu.forEach(function (i) { i.styles = ['casual']; });
 ok(how.top > 5 && how.layer > 5, 'flannel both ways ' + JSON.stringify(how));
 ok(Engine.slots([bu[0]]).top === bu[0] && Engine.slots([bu[0], bu[2]]).layer === bu[0] && Engine.slots([bu[2], bu[0]]).layer === bu[0] && Engine.slots([pc('z', 'blazer', 'grey'), bu[1]]).top === bu[1], 'places in a look');
 ok(Products.guess('Plaid flannel shirt').type === 'flannel' && Products.guess('Denim shirt').type === 'denimshirt' && Products.guess('Linen shirt').type === 'linenshirt' && Products.guess('Oxford button-down').type === 'shirt' && Products.guess('Shirt dress').type === 'shirtdress', 'names of button-ups');
+// Weather: the sky now, what is coming, and when.
+function wx(now, codes, o) { // codes: hour -> code for 24 hours
+  o = o || {}; var h = { time: [], temperature_2m: [], apparent_temperature: [], precipitation_probability: [], precipitation: [], weather_code: [], wind_speed_10m: [], is_day: [] }, i, d;
+  for (i = 0; i < 48; i++) { d = i % 24; h.time.push((i < 24 ? '2026-06-01' : '2026-06-02') + 'T' + (d < 10 ? '0' : '') + d + ':00'); h.temperature_2m.push(15); h.apparent_temperature.push(14); h.weather_code.push(codes(d)); h.precipitation.push(codes((i + 23) % 24) > 50 ? 1 : 0); h.precipitation_probability.push(codes((i + 23) % 24) > 50 ? 80 : 5); h.wind_speed_10m.push(o.wind || 5); h.is_day.push(d >= 7 && d < 20 ? 1 : 0); }
+  return { at: Date.now(), current: { time: '2026-06-01T' + (now < 10 ? '0' : '') + now + ':15', weather_code: codes(now), is_day: h.is_day[now], temperature_2m: 15, apparent_temperature: 14 }, hourly: h };
+}
+function hour(h) { return h + 'h'; }
+function said(d, day) { return Weather.say(Weather.day(d, day || '2026-06-01'), hour); }
+[[9, function () { return 0; }, 'Sunny'], [9, function () { return 3; }, 'Cloudy'], [9, function () { return 45; }, 'Foggy'], [9, function () { return 61; }, 'Rain all day'], [9, function () { return 73; }, 'Snow all day'],
+  [9, function (h) { return h >= 15 ? 61 : 3; }, 'Cloudy now, rain from 15h'], [9, function (h) { return h < 12 ? 61 : 3; }, 'Rain until 12h'], [9, function (h) { return h >= 14 && h < 17 ? 95 : 1; }, 'Sunny now, storms from 14h to 17h'],
+  [9, function (h) { return h === 14 ? 80 : 2; }, 'Partly cloudy now, rain around 14h'], [9, function (h) { return h % 4 === 1 ? 61 : 3; }, 'Rain on and off'], [9, function (h) { return h < 10 ? 0 : 3; }, 'Sunny now, cloudy later'], [21, function () { return 0; }, 'Clear'], [6, function () { return 0; }, 'Clear now, sunny later']
+].forEach(function (q) { var s = said(wx(q[0], q[1])); ok(s === q[2] || q[2] === 'Rain on and off' && /rain on and off/i.test(s), 'weather says "' + s + '" instead of "' + q[2] + '"'); });
+ok(said(wx(9, function (h) { return h >= 15 ? 61 : 3; }), '2026-06-02') === 'Rain from 15h', 'tomorrow has no now');
+var w1 = Weather.day(wx(9, function () { return 0; }, { wind: 45 }), '2026-06-01'), w2 = Weather.day(wx(21, function () { return 0; }), '2026-06-01'), w3 = wx(9, function () { return 0; });
+ok(w1.sunny && w1.windy && !w1.rain && !w1.wet, 'sunny and windy'); ok(!w2.sunny && w2.night, 'no sunglasses at night');
+delete w3.hourly.is_day; delete w3.current.is_day; ok(Weather.day(w3, '2026-06-01').words === 'Sunny', 'a forecast saved by the older version still reads');
+[['rain', {}], ['snow', {}], ['sun', {}], ['cloud', {}]].forEach(function (q) { ok(Backup.clean('set', { manual: { t: 5, rain: q[0] === 'rain', sky: q[0] } }).manual.sky === q[0], 'sky set by hand syncs'); });
+ok(Backup.clean('set', { manual: { t: 5, rain: true } }).manual.sky === 'rain', 'older hand-set rain is kept');
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');
