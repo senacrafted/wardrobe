@@ -4,7 +4,7 @@
   var S = {
     tab: 'today', items: [], looks: [], days: [], trips: [], body: null,
     set: { style: 'minimal', place: null, unit: 'c', cur: '$', nope: [], manual: null, lastBackup: 0 }, wx: null, wxErr: '', wxBusy: false,
-    date: Track.key(new Date()), seed: Date.now() % 1e6, pick: 0, result: null, must: null,
+    date: Track.key(new Date()), shown: {}, pick: 0, result: null, must: null,
     filter: 'all', q: '', draft: null, isNew: false, places: null, pics: null, lookId: null, room: {}, roomCat: 'top',
     moreStyles: false, fold: {}, seen: null, reading: '', batch: null, month: null, calDay: null, tripId: null, trip: null, trace: null, cropping: null, look: {}, busy: ''
   };
@@ -79,7 +79,7 @@
   // ---------- today ----------
   function make(c) {
     if (S.must && !byId(S.must)) S.must = null;
-    S.result = Engine.suggest(S.items, c, S.set.style, { seed: S.seed, mustId: S.must, avoid: S.set.nope }); S.pick = 0;
+    S.result = Engine.suggest(S.items, c, S.set.style, { seed: Track.seed(S.date, (S.shown[S.date] || {}).n), bonus: Track.rest(S.items, S.days, S.shown, S.date), mustId: S.must, avoid: S.set.nope }); S.pick = 0;
   }
   function tiles(items) {
     return '<ol class="key">' + items.map(function (i, n) {
@@ -116,6 +116,13 @@
     return '<button type="button" class="glance" data-act="tab" data-arg="settings" aria-label="Weather, tap to change"><b>' + deg(c.temp) + '</b><span>' + esc(c.words) + (c.manual ? ', set by hand' : ', feels ' + deg(c.feels)) +
       (c.manual ? '' : '<small>' + deg(c.lo) + ' to ' + deg(c.hi) + ', ' + Math.round(c.chance) + '% rain' + (c.stale || S.wxErr ? ', not updated' : '') + '</small>') + '</span></button>';
   }
+  // Remembers which look was on screen each day, on this device only, so the next days bring something else.
+  function note(items, more) {
+    var old = S.shown[S.date] || { i: [], n: 0 }, ids = items ? items.map(function (i) { return i.id; }) : old.i, n = old.n + (more ? 1 : 0), first = Track.add(today0(), -10), k;
+    if (S.date < today0() || n === old.n && ids.join() === old.i.join()) return;
+    S.shown[S.date] = { i: ids, n: n }; for (k in S.shown) if (k < first) delete S.shown[k];
+    Store.write([['put', 'shown', S.shown]], null, true);
+  }
   function today() {
     var c = context(), t = today0(), h = '<header class="top slimtop">' + head('What to wear', S.date === today0() ? 'today' : S.date === Track.add(today0(), 1) ? 'tomorrow' : dayName(S.date, true).split(',')[0]) + (c ? glance(c) : '') + '</header><div class="chips tabs" data-tabs="days">', r, o, must, i, k, plan;
     for (i = 0; i < 7; i++) { k = Track.add(t, i); h += chip('date', k, dayName(k), S.date === k); }
@@ -131,7 +138,7 @@
     if (must) h += '<p class="note">Built around: <strong>' + esc(title(must)) + '</strong> ' + btn('unmust', 'Clear', 'link') + '</p>';
     r.missing.forEach(function (m) { h += '<p class="note">' + esc(m) + '</p>'; });
     if (!r.outfits.length) return h + '<section class="empty"><h2>No outfit to show</h2><p>You need a top and a bottom, or a dress, that are clean and that you have not turned down.</p>' + btn('add', 'Add a piece') + (S.set.nope.length ? btn('nope-clear', 'Bring back turned-down outfits', 'btn ghost') : '') + '</section>';
-    o = r.outfits[Math.min(S.pick, r.outfits.length - 1)];
+    o = r.outfits[Math.min(S.pick, r.outfits.length - 1)]; note(o.items);
     return h + '<section class="look front">' + stage(o.items, true) + '<div class="info"><div class="row"><div class="seg">' + r.outfits.map(function (x, i) { return chip('pick', i, 'Look ' + (i + 1), i === S.pick); }).join('') + '</div>' + btn('shuffle', 'New ideas', 'link') + '</div>' +
       '<div class="row acts">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + btn('nope', 'Not for me', 'link') + '</div>' +
       tiles(o.items) + '<p class="why">' + (S.set.style === 'auto' ? '<b>' + esc(o.reasons.style) + '.</b> ' : '') + o.reasons.text.map(esc).join(' ') + '</p></div></section>';
@@ -672,7 +679,7 @@
     'more-styles': function () { S.moreStyles = !S.moreStyles; render(true); },
     style: function (a) { S.set.style = a; S.moreStyles = false; S.result = null; saveSet(); render(true); },
     pick: function (a) { S.pick = +a; render(true); },
-    shuffle: function () { S.seed += 97; S.result = null; render(true); },
+    shuffle: function () { note(null, true); S.result = null; render(true); },
     unmust: function () { S.must = null; S.result = null; render(true); },
     wear: function () { wear(S.result.outfits[S.pick].items); },
     'save-look': function () { keep(S.result.outfits[S.pick].items, S.result.outfits[S.pick].style); },
@@ -837,7 +844,7 @@
       if (e) return fail(e); var lites = {}, quick;
       rows.forEach(function (r) {
         if (r.k.indexOf('lite:') === 0) lites['item:' + r.k.slice(5)] = r.v; else if (r.k.indexOf('thumb:') === 0) Pics.take(r.k.slice(6), r.v); else if (r.k.indexOf('look:') === 0) S.looks.push(r.v);
-        else if (r.k.indexOf('day:') === 0) S.days.push(r.v); else if (r.k.indexOf('trip:') === 0) S.trips.push(r.v); else if (r.k === 'body') S.body = r.v; else if (r.k === 'wx') S.wx = r.v; else if (r.k === 'set') for (var k in r.v) S.set[k] = r.v[k];
+        else if (r.k.indexOf('day:') === 0) S.days.push(r.v); else if (r.k.indexOf('trip:') === 0) S.trips.push(r.v); else if (r.k === 'body') S.body = r.v; else if (r.k === 'wx') S.wx = r.v; else if (r.k === 'shown') S.shown = r.v || {}; else if (r.k === 'set') for (var k in r.v) S.set[k] = r.v[k];
       });
       if (!Engine.style(S.set.style)) S.set.style = Engine.STYLES[0].id;
       // The first screen comes from the light records. The full pieces follow right after.

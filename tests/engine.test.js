@@ -123,4 +123,13 @@ ok(sc({ bottom: ['jeans', 'denim'], top: ['tank', 'white'], layer: ['blazer', 'g
 var tagged = [pc('n1', 'bodysuit', 'black'), pc('n2', 'cami', 'white'), pc('n3', 'trousers', 'black'), pc('n4', 'heeledsandals', 'black'), pc('n5', 'ankleboots', 'black'), pc('n6', 'blazer', 'midgrey'), pc('n7', 'woolcoat', 'midgrey')], daily = [pc('d1', 'tee', 'white'), pc('d2', 'baggyjeans', 'denim'), pc('d3', 'hightops', 'white'), pc('d4', 'overshirt', 'green'), pc('d5', 'jumper', 'cream'), pc('d6', 'puffer', 'black'), pc('d7', 'cargo', 'olive')];
 tagged.forEach(function (i) { i.styles = ['nightout']; }); daily.forEach(function (i) { i.styles = ['casual', 'streetwear']; });
 [4, 12, 20].forEach(function (f) { for (var q = 1; q < 15; q++) { var o = Engine.suggest(tagged.concat(daily), cx(f), 'nightout', { seed: q * 31 }).outfits[0]; ok(o.items.every(function (i) { return i.styles[0] === 'nightout'; }), 'night out ' + f + ' uses ' + types(o)); } });
+var week = [], seen = {}, tops = {}; ['tee', 'shirt', 'blouse', 'tank', 'polo', 'longsleeve', 'fineknit', 'tee'].forEach(function (x, n) { week.push(pc('t' + n, x, ['white', 'black', 'cream', 'grey'][n % 4])); });
+['jeans', 'trousers', 'chinos', 'widepants', 'jeans'].forEach(function (x, n) { week.push(pc('p' + n, x, ['denim', 'black', 'beige', 'grey', 'white'][n])); }); week.push(pc('s1', 'sneakers', 'white'), pc('s2', 'loafers', 'black'), pc('s3', 'ankleboots', 'black'));
+week.forEach(function (i) { i.styles = ['casual']; });
+for (var dn = 0, dk = '2026-12-22', o7; dn < 14; dn++, dk = Track.add(dk, 1)) {
+  o7 = Engine.suggest(week, cx(17), 'casual', { seed: Track.seed(dk, 0), bonus: Track.rest(week, [], seen, dk) }).outfits[0]; seen[dk] = { i: o7.items.map(function (i) { return i.id; }), n: 0 };
+  var tp = o7.items.filter(function (i) { return i.cat === 'top'; })[0].id; ok(tops[tp] == null || dn - tops[tp] >= 5, 'top ' + tp + ' is back after ' + (dn - tops[tp]) + ' days'); tops[tp] = dn;
+}
+ok(Track.seed('2026-12-22', 0) === Track.seed('2026-12-22', 0) && Track.seed('2026-12-22', 0) !== Track.seed('2026-12-23', 0) && Track.seed('2026-12-22', 0) !== Track.seed('2026-12-22', 1), 'each day has its own look');
+var rs = Track.rest([{ id: 'a', cat: 'top' }, { id: 'b', cat: 'top' }], [{ date: '2026-12-20', items: ['a'], done: true }], { '2026-12-20': { i: ['b'], n: 0 }, '2026-12-23': { i: ['b'], n: 0 } }, '2026-12-22'); ok(rs.a < -10 && !rs.b, 'what was worn counts instead of what was shown');
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');
