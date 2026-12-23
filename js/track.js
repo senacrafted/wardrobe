@@ -38,6 +38,23 @@ var Track = (function () {
     return i;
   }
 
+  // Clothes rest after a day out, longest for what sits on the skin. Returns how much each piece should be held back on day k.
+  // A day counts with what was worn or planned. If nothing was noted, the look that was on screen that day counts.
+  var REST = { top: [7, 14], dress: [7, 14], bottom: [4, 9], layer: [3, 5], shoes: [2, 4], coat: [2, 2] };
+  function rest(items, days, shown, k) {
+    var out = {}, noted = {}, cat = {};
+    items.forEach(function (i) { cat[i.id] = i.cat; });
+    function hold(ids, d) {
+      var gap = Math.abs(Math.round((date(k) - date(d)) / 864e5)); if (!gap) return;
+      ids.forEach(function (id) { var r = REST[cat[id]]; if (r && gap <= r[0]) out[id] = Math.min(out[id] || 0, -r[1] * (1 - (gap - 1) / r[0])); });
+    }
+    days.forEach(function (d) { noted[d.date] = 1; hold(d.items, d.date); });
+    Object.keys(shown).forEach(function (d) { if (d < k && !noted[d]) hold(shown[d].i, d); });
+    return out;
+  }
+  // Every day has its own starting point, the same one each time the app opens. n counts the taps on New ideas.
+  function seed(k, n) { var x = Math.round(date(k) / 864e5) * 1000 + (n || 0); x = Math.imul(x ^ (x >>> 15), 2246822519); x = Math.imul(x ^ (x >>> 13), 3266489917); return ((x ^ (x >>> 16)) >>> 0) % 2147483646 + 1; }
+
   // Reads 1,234.50 and 1.234,50 alike: only a last separator followed by one or two digits is a decimal point.
   function price(v) {
     if (typeof v === 'number') return v > 0 ? v : 0;
@@ -62,5 +79,5 @@ var Track = (function () {
       brands: Object.keys(brands).map(function (b) { return { id: b, n: brands[b] }; }).sort(function (a, b) { return b.n - a.n; })
     };
   }
-  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, worn: worn, stats: stats };
+  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, worn: worn, rest: rest, seed: seed, stats: stats };
 })();
