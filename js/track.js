@@ -40,7 +40,7 @@ var Track = (function () {
 
   // Clothes rest after a day out, longest for what sits on the skin. Returns how much each piece should be held back on day k.
   // A day counts with what was worn or planned. If nothing was noted, the look that was on screen that day counts.
-  var REST = { top: [7, 14], dress: [7, 14], bottom: [4, 9], layer: [3, 5], shoes: [2, 4], coat: [2, 2] };
+  var REST = { top: [7, 24], dress: [7, 24], bottom: [4, 13], layer: [3, 5], shoes: [2, 4], coat: [2, 2] };
   function rest(items, days, shown, k) {
     var out = {}, noted = {}, cat = {};
     items.forEach(function (i) { cat[i.id] = i.cat; });
