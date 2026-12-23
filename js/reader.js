@@ -28,6 +28,7 @@ var Reader = (function () {
     d.patterns.forEach(function (x) { if (x.id === 'solid') solid = x.p; else if (!best || x.p > best.p) best = x; });
     d.styles.forEach(function (x) { mean += x.p / d.styles.length; }); d.styles.forEach(function (x) { sd += (x.p - mean) * (x.p - mean) / d.styles.length; }); sd = Math.sqrt(sd) || 1;
     d.styles.forEach(function (x) { extra[x.id] = Math.max(-1.5, Math.min(1.5, (x.p - mean) / sd * 0.7)); });
+    if (/^(shirt|overshirt)$/.test(t[0].id) && best.id === 'check' && best.p > solid) t.unshift({ id: 'flannel', p: t[0].p }); // the recognizer only knows shirts and overshirts
     return { types: t.slice(0, 4).filter(function (x, i) { return i < 3 || t[0].p - x.p < 0.035; }).map(function (x) { return x.id; }), pattern: best.p - solid > 0.03 && !/shoes|bag|extra/.test(cat) ? best.id : 'solid', extra: extra };
   }
   function pixels(cv) {
