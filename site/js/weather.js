@@ -69,12 +69,13 @@ var Weather = (function () {
   function day(data, want) {
     var fresh = Date.now() - data.at < 3 * 36e5, h = data.hourly, today = fresh ? data.current.time.slice(0, 10) : iso(new Date());
     var dates = [], i, dt, hr, now = fresh ? +data.current.time.slice(11, 13) : new Date().getHours(), from, to, n = 0, sum = 0, tsum = 0;
-    var r = { lo: 99, hi: -99, chance: 0, mm: 0, wind: 0, snow: false }, hours = [], c, k, lit, light, dull = 0, fog = 0, sun = 0, wet, kinds, next, a, z;
+    var r = { lo: 99, hi: -99, high: -99, chance: 0, mm: 0, wind: 0, snow: false }, hours = [], c, k, lit, light, dull = 0, fog = 0, sun = 0, wet, kinds, next, a, z;
     for (i = 0; i < h.time.length; i++) { dt = h.time[i].slice(0, 10); if (dates.indexOf(dt) < 0) dates.push(dt); }
     if (dates.indexOf(want) < 0) return null;
     dt = want; var other = data.history || want !== today; from = other ? 8 : Math.min(Math.max(8, now), 21); to = other ? 21 : Math.max(21, Math.min(23, now + 2));
     for (i = 0; i < h.time.length; i++) {
       hr = +h.time[i].slice(11, 13);
+      if (h.time[i].slice(0, 10) === dt && h.temperature_2m[i] != null) r.high = Math.max(r.high, h.temperature_2m[i]); // the whole day's high, hours already gone included
       if (h.time[i].slice(0, 10) !== dt || hr < from || hr > to || h.apparent_temperature[i] == null) continue;
       n++; sum += h.apparent_temperature[i]; tsum += h.temperature_2m[i];
       r.lo = Math.min(r.lo, h.apparent_temperature[i]); r.hi = Math.max(r.hi, h.apparent_temperature[i]);
@@ -105,6 +106,7 @@ var Weather = (function () {
       c = data.current; k = kind(c.weather_code); lit = c.is_day != null ? !!c.is_day : now >= 7 && now < 19;
       r.now = { kind: k, night: !lit, words: name(k, !lit), temp: c.temperature_2m, feels: c.apparent_temperature };
     }
+    if (r.now) r.high = Math.max(r.high, r.now.temp);
     r.history = !!data.history; r.stale = Date.now() - data.at > 6 * 36e5;
     return r;
   }

@@ -155,6 +155,7 @@ function said(d, day) { return Weather.say(Weather.day(d, day || '2026-06-01'), 
 ].forEach(function (q) { var s = said(wx(q[0], q[1])); ok(s === q[2] || q[2] === 'Rain on and off' && /rain on and off/i.test(s), 'weather says "' + s + '" instead of "' + q[2] + '"'); });
 ok(said(wx(9, function (h) { return h >= 15 ? 61 : 3; }), '2026-06-02') === 'Rain from 15h', 'tomorrow has no now');
 var w1 = Weather.day(wx(9, function () { return 0; }, { wind: 45 }), '2026-06-01'), w2 = Weather.day(wx(21, function () { return 0; }), '2026-06-01'), w3 = wx(9, function () { return 0; });
+var w4 = wx(18, function () { return 0; }); w4.hourly.temperature_2m[13] = 22.4; w4.hourly.temperature_2m[37] = 30; ok(Weather.day(w4, '2026-06-01').high === 22.4 && Weather.day(w4, '2026-06-02').high === 30, 'high of the whole day, also in the evening');
 ok(w1.sunny && w1.windy && !w1.rain && !w1.wet, 'sunny and windy'); ok(!w2.sunny && w2.night, 'no sunglasses at night');
 delete w3.hourly.is_day; delete w3.current.is_day; ok(Weather.day(w3, '2026-06-01').words === 'Sunny', 'a forecast saved by the older version still reads');
 [['rain', {}], ['snow', {}], ['sun', {}], ['cloud', {}]].forEach(function (q) { ok(Backup.clean('set', { manual: { t: 5, rain: q[0] === 'rain', sky: q[0] } }).manual.sky === q[0], 'sky set by hand syncs'); });

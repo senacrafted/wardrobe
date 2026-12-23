@@ -122,7 +122,7 @@
   // The weather in one line. Tap it to change the place or set it by hand.
   function glance(c) {
     var n = c.now || c;
-    return '<button type="button" class="glance" data-act="tab" data-arg="settings">' + sky(c.wet && Weather.isWet(n.kind) ? c.kind : n.kind, n.night) + '<b>' + deg(n.temp) + '</b><span>' + esc(Weather.say(c, clock)) + (c.manual ? ', set by hand' : '') +
+    return '<button type="button" class="glance" data-act="tab" data-arg="settings">' + sky(c.wet && Weather.isWet(n.kind) ? c.kind : n.kind, n.night) + '<span class="deg"><b>' + deg(n.temp) + '</b>' + (c.manual ? '' : '<em>High ' + deg(c.high) + '</em>') + '</span><span>' + esc(Weather.say(c, clock)) + (c.manual ? ', set by hand' : '') +
       (c.manual ? '' : '<small>Feels ' + deg(c.lo) + (deg(c.lo) === deg(c.hi) ? '' : ' to ' + deg(c.hi)) + ', ' + Math.round(c.chance) + '% ' + (c.snow ? 'snow' : 'rain') + (c.windy ? ', windy' : '') + (c.stale || S.wxErr ? ', not updated' : '') + '</small>') + '</span></button>';
   }
   // Remembers which look was on screen each day, on this device only, so the next days bring something else.
@@ -890,6 +890,23 @@
   });
   function copies() { if (S.ready) Pics.fill(function () { return S.items; }, function () { return !!S.draft || document.hidden; }, function (id, v) { Store.write([['put', 'thumb:' + id, v]], null, true); }, function (n) { if (n) redraw(); }); }
   setInterval(copies, 15000);
+
+  // A Home Screen app can stay open for days, so it looks for a newer version itself and switches to it while nobody is using it.
+  var touched = 0, looked = 0, mine = version(document.documentElement.innerHTML);
+  function version(t) { return (/js\/app\.js\?v=([0-9a-f]+)/.exec(t) || [])[1]; }
+  function idle() { return S.ready && !S.draft && !S.trip && !S.busy && !S.places && S.tab !== 'room' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && Date.now() - touched > 6e4; }
+  function newer() {
+    if (document.hidden || !window.fetch || !mine || !idle() || Date.now() - looked < 3e4) return; looked = Date.now();
+    // "reload" also replaces the copy this device kept, so the restart gets the new page.
+    fetch(location.href.split('#')[0], { cache: 'reload' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var v = version(t), tried; if (!v || v === mine || !idle()) return;
+      try { tried = sessionStorage.getItem('tried'); sessionStorage.setItem('tried', v); } catch (e) { return; }
+      if (tried !== v) location.reload();
+    })['catch'](function () {});
+  }
+  ['touchstart', 'mousedown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = Date.now(); }, true); });
+  document.addEventListener('visibilitychange', newer); window.addEventListener('pageshow', newer);
+  setTimeout(newer, 4000); setInterval(newer, 10 * 6e4);
 
   // Remove the offline copy that earlier versions saved. The wardrobe itself is in IndexedDB and is not touched.
   if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
