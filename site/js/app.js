@@ -139,8 +139,8 @@
     r.missing.forEach(function (m) { h += '<p class="note">' + esc(m) + '</p>'; });
     if (!r.outfits.length) return h + '<section class="empty"><h2>No outfit to show</h2><p>You need a top and a bottom, or a dress, that are clean and that you have not turned down.</p>' + btn('add', 'Add a piece') + (S.set.nope.length ? btn('nope-clear', 'Bring back turned-down outfits', 'btn ghost') : '') + '</section>';
     o = r.outfits[Math.min(S.pick, r.outfits.length - 1)]; note(o.items);
-    return h + '<section class="look front">' + stage(o.items, true) + '<div class="info"><div class="row"><div class="seg">' + r.outfits.map(function (x, i) { return chip('pick', i, 'Look ' + (i + 1), i === S.pick); }).join('') + '</div>' + btn('shuffle', 'New ideas', 'link') + '</div>' +
-      '<div class="row acts">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + btn('nope', 'Not for me', 'link') + '</div>' +
+    return h + '<section class="look front">' + stage(o.items, true) + '<div class="info"><div class="row"><div class="seg">' + r.outfits.map(function (x, i) { return chip('pick', i, 'Look ' + (i + 1), i === S.pick); }).join('') + '</div>' + '<div class="alt">' + btn('shuffle', 'New ideas', 'link') + btn('nope', 'Not for me', 'link') + '</div></div>' +
+      '<div class="row acts">' + btn('wear', wearLabel()) + btn('save-look', 'Save look', 'btn ghost') + btn('swap', 'Swap pieces', 'btn ghost') + '</div>' +
       tiles(o.items) + '<p class="why">' + (S.set.style === 'auto' ? '<b>' + esc(o.reasons.style) + '.</b> ' : '') + o.reasons.text.map(esc).join(' ') + '</p></div></section>';
   }
 
@@ -505,12 +505,18 @@
     var slid = {}; each('.tabs', function (n) { slid[n.getAttribute('data-tabs')] = n.scrollLeft; }); var navX = nav.scrollLeft;
     fillIn(main, S.draft ? edit() : S.tab === 'today' ? today() : S.tab === 'room' ? room() : S.tab === 'wardrobe' ? wardrobe() : S.tab === 'saved' ? saved() : S.tab === 'calendar' ? calendar() : S.tab === 'stats' ? stats() : settings()); if (S.tab === 'today' && !S.draft) warmUp();
     if (S.trace) startTrace(); if (S.cropping) startCrop(); if (S.draft) { startMixer('m'); startMixer('a'); }
-    nav.style.display = S.draft ? 'none' : ''; document.body.className = S.draft ? 'editing' : '';
+    nav.style.display = S.draft ? 'none' : ''; document.body.className = S.draft ? 'editing' : main.querySelector('.front') ? 'onfront' : '';
     nav.innerHTML = [['today', 'Today'], ['room', 'Dress up'], ['wardrobe', 'Wardrobe'], ['saved', 'Saved'], ['calendar', 'Calendar'], ['stats', 'Stats'], ['settings', 'Settings']].map(function (t) { return '<button type="button" data-act="tab" data-arg="' + t[0] + '"' + (S.tab === t[0] ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
     if (keep && typing && typing.id && (el = document.getElementById(typing.id))) { el.value = typing.v; el.focus(); }
     each('.tabs', function (n) { n.scrollLeft = slid[n.getAttribute('data-tabs')] || 0; show(n); }); nav.scrollLeft = navX; show(nav);
-    window.scrollTo(0, keep ? y : 0);
+    fitFront(); window.scrollTo(0, keep ? y : 0);
   }
+  // The outfit ends exactly at the bottom of the screen. Measured, because the status bar is counted differently from device to device.
+  function fitFront() {
+    var f = main.querySelector('.front .flat'), h; if (!f) return; f.style.height = ''; if (window.innerWidth < 621) return;
+    h = window.innerHeight - (f.getBoundingClientRect().top + window.pageYOffset) - 14; if (h > 440) f.style.height = Math.floor(h) + 'px';
+  }
+  window.addEventListener('resize', fitFront);
   function each(q, fn) { Array.prototype.forEach.call(document.querySelectorAll(q), fn); }
   function show(n) { var o = n.querySelector('.on'), a, b; if (!o || n.scrollWidth <= n.clientWidth) return; a = o.getBoundingClientRect(); b = n.getBoundingClientRect(); if (a.left < b.left) n.scrollLeft += a.left - b.left - 16; else if (a.right > b.right) n.scrollLeft += a.right - b.right + 40; }
 
