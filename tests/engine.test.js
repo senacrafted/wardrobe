@@ -3,7 +3,7 @@ load('site/js/engine.js'); load('site/js/track.js'); load('site/js/products.js')
 var fails = 0, runs = 0;
 function ok(c, m) { runs++; if (!c) { fails++; print('FAIL ' + m); } }
 function cx(f, o) { var c = { feels: f, lo: f - 3, hi: f + 3, rain: false, snow: false }; for (var k in o || {}) c[k] = o[k]; return c; }
-function cats(o) { return o.items.map(function (i) { return i.cat; }); }
+function cats(o) { var k = Object.keys(Engine.slots(o.items)); return k.length === o.items.length ? k : k.concat(k); } // the place each piece takes; a button-up can be the layer
 function types(o) { return o.items.map(function (i) { return i.type; }); }
 function any(a, l) { return a.some(function (x) { return l.indexOf(x) >= 0; }); }
 
@@ -132,4 +132,13 @@ for (var dn = 0, dk = '2026-12-22', o7; dn < 14; dn++, dk = Track.add(dk, 1)) {
 }
 ok(Track.seed('2026-12-22', 0) === Track.seed('2026-12-22', 0) && Track.seed('2026-12-22', 0) !== Track.seed('2026-12-23', 0) && Track.seed('2026-12-22', 0) !== Track.seed('2026-12-22', 1), 'each day has its own look');
 var rs = Track.rest([{ id: 'a', cat: 'top' }, { id: 'b', cat: 'top' }], [{ date: '2026-12-20', items: ['a'], done: true }], { '2026-12-20': { i: ['b'], n: 0 }, '2026-12-23': { i: ['b'], n: 0 } }, '2026-12-22'); ok(rs.a < -10 && !rs.b, 'what was worn counts instead of what was shown');
+var bu = [pc('f1', 'flannel', 'red'), pc('f2', 'shirt', 'white'), pc('u1', 'tee', 'white'), pc('u2', 'tank', 'black'), pc('u3', 'blouse', 'cream'), pc('j1', 'jeans', 'denim'), pc('j2', 'trousers', 'black'), pc('k1', 'sneakers', 'white'), pc('k2', 'loafers', 'black')], how = { top: 0, layer: 0 };
+bu.forEach(function (i) { i.styles = ['casual']; });
+[8, 13, 18].forEach(function (f) { for (var q = 1; q < 12; q++) { Engine.suggest(bu, cx(f), 'casual', { seed: q * 31, mustId: 'f1' }).outfits.forEach(function (o) {
+  var at = Engine.slots(o.items), ids = o.items.map(function (i) { return i.id; }); ok(ids.indexOf('f1') >= 0, 'flannel stays in'); ok(ids.filter(function (x, n) { return ids.indexOf(x) !== n; }).length === 0, 'nothing twice');
+  if (at.top && at.top.id === 'f1') how.top++; else { how.layer++; ok(at.layer.id === 'f1' && /tee|tank/.test(at.top.type), 'flannel open over ' + at.top.type); }
+}); } });
+ok(how.top > 5 && how.layer > 5, 'flannel both ways ' + JSON.stringify(how));
+ok(Engine.slots([bu[0]]).top === bu[0] && Engine.slots([bu[0], bu[2]]).layer === bu[0] && Engine.slots([bu[2], bu[0]]).layer === bu[0] && Engine.slots([pc('z', 'blazer', 'grey'), bu[1]]).top === bu[1], 'places in a look');
+ok(Products.guess('Plaid flannel shirt').type === 'flannel' && Products.guess('Denim shirt').type === 'denimshirt' && Products.guess('Linen shirt').type === 'linenshirt' && Products.guess('Oxford button-down').type === 'shirt' && Products.guess('Shirt dress').type === 'shirtdress', 'names of button-ups');
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');

@@ -28,6 +28,7 @@
     return '<span class="nopic"><i style="background:' + (i.hex || Engine.color(i.color).hex) + '"></i><small>No photo yet</small></span>';
   }
   function money(n) { return esc(S.set.cur) + (n >= 1000 ? Math.round(n) : Math.round(n * 100) / 100 % 1 ? n.toFixed(2) : Math.round(n)); }
+  function shelfOf(t) { return Engine.shelf({ type: t.id, cat: t.cat }); }
   function wearable(c) { return c.id !== 'other'; }
   function today0() { return Track.key(new Date()); }
   function dayName(k, long) { var t = today0(); return k === t ? 'Today' : k === Track.add(t, 1) ? 'Tomorrow' : Track.date(k).toLocaleDateString('en-US', long ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', day: 'numeric' }); }
@@ -82,8 +83,9 @@
     S.result = Engine.suggest(S.items, c, S.set.style, { seed: Track.seed(S.date, (S.shown[S.date] || {}).n), bonus: Track.rest(S.items, S.days, S.shown, S.date), mustId: S.must, avoid: S.set.nope }); S.pick = 0;
   }
   function tiles(items) {
+    var over = Engine.slots(items).layer; if (over && !Engine.opens(over)) over = null;
     return '<ol class="key">' + items.map(function (i, n) {
-      return '<li><button type="button" data-act="edit" data-arg="' + esc(i.id) + '"><b>' + (n + 1) + '.</b><span><i>' + esc(title(i)) + '</i>' + (i.wash || i.brand || i.size ? ' <small>' + under(i) + '</small>' : '') + '</span></button></li>';
+      return '<li><button type="button" data-act="edit" data-arg="' + esc(i.id) + '"><b>' + (n + 1) + '.</b><span><i>' + esc(title(i)) + '</i>' + (i.wash || i.brand || i.size || i === over ? ' <small>' + [i.wash || i.brand || i.size ? under(i) : '', i === over ? 'worn open' : ''].filter(Boolean).join(', ') + '</small>' : '') + '</span></button></li>';
     }).join('') + '</ol>';
   }
   // The outfit laid out side by side on paper. Positions are percentages: left, top, width, height. Nothing overlaps.
@@ -96,7 +98,7 @@
     return p;
   }
   function flat(items, numbers, tall) {
-    var by = {}; items.forEach(function (i, n) { by[i.cat] = { i: i, n: n + 1 }; });
+    var by = {}, at = Engine.slots(items); Object.keys(at).forEach(function (k) { by[k] = { i: at[k], n: items.indexOf(at[k]) + 1 }; });
     var pos = by.coat || by.layer ? { top: [38, 4, 34, 33], bottom: [38, 40, 34, 56], dress: [37, 4, 36, 86], coat: [3, 4, 34, by.layer ? 50 : 64], layer: by.coat ? [3, 58, 34, 37] : [3, 4, 34, 46], extra: [74, 5, 23, 20], bag: [74, 31, 23, 27], shoes: [74, 66, 23, 27] }
       : { top: [6, 3, 50, 37], bottom: [8, 42, 46, 56], dress: [6, 4, 50, 88], extra: [65, 6, 28, 22], bag: [64, 34, 30, 28], shoes: [64, 68, 30, 26] };
     // Shoes, bag and accessory share the right side. The fewer there are, the bigger they get.
@@ -146,15 +148,27 @@
 
   // ---------- dressing room ----------
   function worn() { return ['coat', 'layer', 'top', 'dress', 'bottom', 'shoes', 'bag', 'extra'].map(function (k) { return S.room[k] && byId(S.room[k]); }).filter(Boolean); }
-  function fill(items) { S.room = {}; items.forEach(function (i) { S.room[i.cat] = i.id; }); }
+  function fill(items) { var o = Engine.slots(items), k; S.room = {}; for (k in o) S.room[k] = o[k].id; }
+  function wearing(i) { return Object.keys(S.room).filter(function (k) { return S.room[k] === i.id; })[0]; }
+  // Puts a piece on or takes it off. A button-up goes open over the top that is there, or slips under nothing and is the top itself.
+  function tryOn(i) {
+    var r = S.room, at = wearing(i), t = r.top && byId(r.top), l;
+    if (at) delete r[at];
+    else if (Engine.opens(i)) r[t && !Engine.opens(t) || r.dress ? 'layer' : 'top'] = i.id;
+    else {
+      if (/top|dress/.test(i.cat) && t && Engine.opens(t) && !r.layer) { r.layer = t.id; delete r.top; }
+      r[i.cat] = i.id; if (i.cat === 'dress') { delete r.top; delete r.bottom; } else if (/top|bottom/.test(i.cat)) delete r.dress;
+    }
+    l = r.layer && byId(r.layer); if (l && Engine.opens(l) && !r.top && !r.dress) { r.top = l.id; delete r.layer; }
+  }
   // Something in the look so far that this piece picks up, like a red logo for red laces.
   function hit(i, on) { var id = ''; on.forEach(function (x) { var e = x.cat !== i.cat && Engine.echoes([x, i])[0]; if (e && !id) id = e.id; }); return id; }
   function room() {
-    var on = worn(), l = S.items.filter(function (i) { return i.cat === S.roomCat; }), hits = {}; l.forEach(function (i) { hits[i.id] = hit(i, on); }); l.sort(function (a, b) { return !!hits[b.id] - !!hits[a.id] || b.added - a.added; });
+    var on = worn(), l = S.items.filter(function (i) { return Engine.shelf(i) === S.roomCat; }), hits = {}; l.forEach(function (i) { hits[i.id] = hit(i, on); }); l.sort(function (a, b) { return !!hits[b.id] - !!hits[a.id] || b.added - a.added; });
     var h = '<header class="top">' + head('Dressing', 'room') + (on.length ? btn('room-clear', 'Take everything off', 'link') : '') + '</header><section class="look"><div class="stick">' + (on.length ? stage(on) : '<div class="stage"><p class="soft pad">Tap pieces to build a look. They appear here.</p></div>') + '</div><div class="info">';
-    h += '<div class="chips tabs" data-tabs="room">' + Engine.CATS.filter(wearable).map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
+    h += '<div class="chips tabs" data-tabs="room">' + Engine.SHELVES.filter(wearable).map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
     h += l.length ? '<div class="tiles">' + l.map(function (i) {
-      var is = S.room[i.cat] === i.id;
+      var is = !!wearing(i);
       return '<button type="button" class="tile' + (is ? ' sel' : '') + (i.wash ? ' washing' : '') + '" aria-pressed="' + is + '" data-act="try" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + (hits[i.id] ? '<span class="hit">Matches the ' + Engine.color(hits[i.id]).name.toLowerCase() + '</span>' : under(i)) + '</small></button>';
     }).join('') + '</div>' : '<p class="soft pad">Nothing in this category yet.</p>' + btn('add', 'Add a piece');
     if (on.length) h += '<h2 class="new">Your look</h2><p>' + on.map(function (i) { return esc(title(i)); }).join(', ') + '</p><div class="row">' + btn('room-wear', wearLabel()) + btn('room-save', 'Save look', 'btn ghost') + '</div>';
@@ -164,7 +178,7 @@
 
   // ---------- wardrobe ----------
   function match(i) {
-    if (S.filter === 'wash' ? !i.wash : S.filter !== 'all' && i.cat !== S.filter) return false;
+    if (S.filter === 'wash' ? !i.wash : S.filter !== 'all' && Engine.shelf(i) !== S.filter) return false;
     return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name, i.accent ? Engine.color(i.accent).name : ''].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
   }
   function grid() {
@@ -223,7 +237,7 @@
     var sample = S.items.some(function (i) { return i.sample; });
     return '<header class="top">' + head('Your', 'wardrobe') + btn('add', 'Add a piece') + '</header>' +
       '<input class="search" id="q" type="text" autocorrect="off" placeholder="Search name, brand, size or color" aria-label="Search" value="' + esc(S.q) + '">' +
-      '<div class="chips tabs" data-tabs="filter">' + chip('filter', 'all', 'All ' + S.items.length, S.filter === 'all') + Engine.CATS.map(function (c) { return chip('filter', c.id, c.name, S.filter === c.id); }).join('') + chip('filter', 'wash', 'Needs washing ' + S.items.filter(function (i) { return i.wash; }).length, S.filter === 'wash') + '</div>' +
+      '<div class="chips tabs" data-tabs="filter">' + chip('filter', 'all', 'All ' + S.items.length, S.filter === 'all') + Engine.SHELVES.map(function (c) { return chip('filter', c.id, c.name, S.filter === c.id); }).join('') + chip('filter', 'wash', 'Needs washing ' + S.items.filter(function (i) { return i.wash; }).length, S.filter === 'wash') + '</div>' +
       (S.filter === 'wash' && S.items.some(function (i) { return i.wash; }) ? '<p>' + btn('washed', 'Everything is washed') + '</p>' : '') +
       (sample ? '<p class="note">These include example clothes. ' + btn('unsample', 'Remove examples', 'link') + '</p>' : '') + colorBox() + '<div id="batch">' + batchBox() + '</div><div id="grid">' + grid() + '</div>';
   }
@@ -470,7 +484,7 @@
       '<p class="soft"><b>From a shop:</b> touch and hold the product picture in Safari, tap Copy, then tap Paste here. Pick the picture without a model.</p><p class="soft"><b>From an iPhone:</b> touch and hold the piece in your photo, tap Copy Subject, then send it to this iPad.</p></div>' +
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type, rise: d.rise })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
-      readBox() + '<label>What is it?</label><div class="chips">' + Engine.CATS.map(function (c) { return chip('cat', c.id, c.name, d.cat === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return t.cat === d.cat; }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
+      readBox() + '<label>What is it?</label><div class="chips">' + Engine.SHELVES.map(function (c) { return chip('cat', c.id, c.name, Engine.shelf(d) === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return shelfOf(t) === Engine.shelf(d); }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
       (d.cat === 'bottom' ? '<label>Rise</label><div class="chips">' + Engine.RISES.map(function (x) { return chip('rise', x.id, x.name, d.rise === x.id); }).join('') + '</div>' : '') +
       hues() + '<label>Pattern</label><div class="chips">' + Engine.PATTERNS.map(function (p) { return chip('pattern', p.id, p.name, d.pattern === p.id); }).join('') + '</div>' +
       '<label>Works for these styles</label><div class="chips">' + Engine.STYLES.map(function (s) { return chip('tag', s.id, s.name, d.styles.indexOf(s.id) >= 0); }).join('') + '</div>' +
@@ -722,12 +736,7 @@
     'room-cat': function (a) { S.roomCat = a; render(true); },
     'try': function (a) {
       var i = byId(a); if (!i) return;
-      if (S.room[i.cat] === a) delete S.room[i.cat];
-      else {
-        S.room[i.cat] = a;
-        if (i.cat === 'dress') { delete S.room.top; delete S.room.bottom; } else if (i.cat === 'top' || i.cat === 'bottom') delete S.room.dress;
-      }
-      render(true);
+      tryOn(i); render(true);
     },
     'room-clear': function () { S.room = {}; render(true); }, 'room-wear': function () { wear(worn()); }, 'room-save': function () { keep(worn()); },
     'open-look': function (a) { S.lookId = a; render(); }, 'wear-look': function (a) { wear(lookItems(a)); },
@@ -749,7 +758,7 @@
       Store.write(l.map(function (i) { return ['del', 'item:' + i.id]; }), function (e) { if (e) return saveFail(e); S.items = S.items.filter(function (i) { return !i.sample; }); S.result = null; render(); });
     },
     add: function () { open(blank(), true); }, edit: function (a) { var i = byId(a); if (i) { i = copy(i); if (i.after == null) i.after = Track.washAfter(i.type); open(i, false); } }, cancel: close,
-    cat: function (a) { S.typed = true; S.draft.lab = 1; setType(Engine.TYPES.filter(function (t) { return t.cat === a; })[0].id); render(true); },
+    cat: function (a) { S.typed = true; S.draft.lab = 1; setType(Engine.TYPES.filter(function (t) { return shelfOf(t) === a; })[0].id); render(true); },
     look: function () { look(true); }, 'label-all': labelAll,
     type: function (a) { S.typed = true; S.draft.lab = 1; setType(a); render(true); },
     color: function (a) { var d = S.draft; d.color = a; d.hex = Engine.color(a).hex; own('m'); if (d.accent === a) d.accent = d.ahex = ''; S.fold.main = false; auto(); render(true); },

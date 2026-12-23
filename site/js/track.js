@@ -19,7 +19,7 @@ var Track = (function () {
   var WASH = { fineknit: 3, turtleneck: 3, jeans: 6, trousers: 4, chinos: 3, linentrousers: 2, joggers: 2, leggings: 1, shorts: 2, miniskirt: 4, midiskirt: 4, summerdress: 1, dress: 2, knitdress: 3, jumpsuit: 2, cardigan: 5, jumper: 5, hoodie: 3,
     corset: 3, skinnyjeans: 6, widejeans: 6, flarejeans: 6, slimjeans: 6, baggyjeans: 6, barreljeans: 6, momjeans: 6, boyfriendjeans: 6, bootcutjeans: 6, croppedjeans: 6, widepants: 4, cargo: 4, leatherpants: 10, yogapants: 1, capris: 2, denimshorts: 4, bikeshorts: 1, dressshorts: 3, skort: 1, denimskirt: 5, pencilskirt: 4, maxiskirt: 3,
     minidress: 1, maxidress: 1, slipdress: 2, bodycon: 1, shirtdress: 1, eveningdress: 1, romper: 1, overalls: 5, unitard: 1,
-    sweatshirt: 3, ziphoodie: 3, fleece: 5, trackjacket: 3, knitvest: 5, overshirt: 4, shrug: 5, kimono: 4,
+    sweatshirt: 3, ziphoodie: 3, fleece: 5, trackjacket: 3, knitvest: 5, overshirt: 4, flannel: 3, denimshirt: 3, linenshirt: 1, shrug: 5, kimono: 4,
     bra: 3, straplessbra: 3, pushupbra: 3, panties: 1, shapewear: 1, thermals: 1, socks: 1, tights: 1, bikini: 1, swimsuit: 1, coverup: 2, pajamas: 3, robe: 5 };
   function washAfter(type) { var t = Engine.type(type); return WASH[type] || (t && t.cat === 'top' ? 1 : 0); }
 
