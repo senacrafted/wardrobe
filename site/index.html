@@ -14,10 +14,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/app.css?v=18bbbdf3">
+<style>html, body { margin: 0; background: #f7f7f5; } #boot { font-family: Georgia, serif; margin: 0; padding: 40px 24px; }</style>
 </head>
 <body>
-<main id="main"><p id="boot" style="padding:40px 0;font-size:20px">Opening your wardrobe</p></main>
+<main id="main"><p id="boot" style="font-size:20px">Opening your wardrobe</p></main>
+<!-- After the first words, so a slow connection never means an empty screen. -->
+<link rel="stylesheet" href="css/app.css?v=f9dd8384">
 <script>
 /* Says what went wrong instead of leaving a blank screen. Written for very old browsers. */
 var bootErrors = [];
@@ -30,16 +32,16 @@ setTimeout(function () { bootShow('Some files did not arrive. Check the Wi-Fi an
 </script>
 <nav id="nav" aria-label="Sections"></nav>
 <div id="toast" role="status"></div>
-<script src="js/engine.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/track.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/products.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/sync.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/store.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/reader.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/cut.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/photo.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/weather.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/backup.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
-<script src="js/app.js?v=18bbbdf3" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/engine.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/track.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/products.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/sync.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/store.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/reader.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/cut.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/photo.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/weather.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/backup.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
+<script src="js/app.js?v=f9dd8384" onerror="bootErrors.push('Did not load: ' + this.src); bootShow('')"></script>
 </body>
 </html>
