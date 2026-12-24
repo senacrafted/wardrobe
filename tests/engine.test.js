@@ -160,4 +160,9 @@ ok(w1.sunny && w1.windy && !w1.rain && !w1.wet, 'sunny and windy'); ok(!w2.sunny
 delete w3.hourly.is_day; delete w3.current.is_day; ok(Weather.day(w3, '2026-06-01').words === 'Sunny', 'a forecast saved by the older version still reads');
 [['rain', {}], ['snow', {}], ['sun', {}], ['cloud', {}]].forEach(function (q) { ok(Backup.clean('set', { manual: { t: 5, rain: q[0] === 'rain', sky: q[0] } }).manual.sky === q[0], 'sky set by hand syncs'); });
 ok(Backup.clean('set', { manual: { t: 5, rain: true } }).manual.sky === 'rain', 'older hand-set rain is kept');
+// Every outfit has a bag, and one that belongs to the occasion when there is one that goes.
+var bags = Samples.map(function (i) { var c = {}, k; for (k in i) c[k] = i[k]; c.styles = c.cat === 'bag' ? ['casual'] : ['casual', 'nightout', 'sporty']; return c; });
+bags.push(pc('bg1', 'clutch', 'black')); bags[bags.length - 1].styles = ['nightout'];
+['auto', 'casual', 'nightout', 'sporty', 'minimal'].forEach(function (st) { if (st !== 'auto' && !Engine.style(st)) return; [-3, 12, 27].forEach(function (f) { for (var q = 1; q < 9; q++) Engine.suggest(bags, cx(f, { rain: q % 3 === 0 }), st, { seed: q * 17 }).outfits.forEach(function (o) {
+  var b = o.items.filter(function (i) { return i.cat === 'bag'; }); ok(b.length === 1, st + ' at ' + f + ' has ' + b.length + ' bags'); if (st === 'nightout') ok(b[0].id === 'bg1' || o.items.some(function (i) { return i.color === 'navy'; }), 'night out with ' + b[0].type + ': ' + o.items.map(function (i) { return i.color + ' ' + i.type; }).join(', ')); }); }); });
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');

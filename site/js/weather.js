@@ -59,7 +59,7 @@ var Weather = (function () {
   function say(c, clock) {
     var w = c.wet, n = c.now, low = c.words.toLowerCase(), same, when;
     if (!w) return !n || n.words === c.words ? c.words : n.words + ' now, ' + low + ' later';
-    when = w.all ? ' all day' : w.gaps ? ' on and off' : w.start ? ' until ' + clock(w.to) : w.end ? ' from ' + clock(w.from) : w.to - w.from === 1 ? ' around ' + clock(w.from) : ' from ' + clock(w.from) + ' to ' + clock(w.to);
+    when = w.all ? ' all day' : w.gaps || w.start && w.end ? ' on and off' : w.start ? ' until ' + clock(w.to) : w.end ? ' from ' + clock(w.from) : w.to - w.from === 1 ? ' around ' + clock(w.from) : ' from ' + clock(w.from) + ' to ' + clock(w.to);
     same = !n || isWet(n.kind) && (w.start || w.all);
     return same ? c.words + when : n.words + ' now, ' + low + when;
   }
