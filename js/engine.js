@@ -580,7 +580,7 @@ var Engine = (function () {
     });
     // A look for an occasion is made from pieces that belong to it. Others only step in when the weather or an empty shelf asks for it.
     function fits(p) { return must && p.id === must.id || !(p.raw.styles && p.raw.styles.length) || has(p.raw.styles, style.id); }
-    ['layer', 'bag', 'extra'].forEach(function (k) { if (by[k].some(fits)) by[k] = by[k].filter(fits); });
+    ['layer', 'extra'].forEach(function (k) { if (by[k].some(fits)) by[k] = by[k].filter(fits); });
     if (!ctx.rain && !ctx.snow && by.coat.some(function (p) { return fits(p) && (ctx.feels >= 9 || p.warmth >= 4); })) by.coat = by.coat.filter(fits);
     // The same button-ups once more, worn open as a layer.
     var open = by.top.filter(function (p) { return opens(p) && (fits(p) || !by.top.some(function (q) { return opens(q) && fits(q); })); }).map(function (p) { var q = {}, k; for (k in p) q[k] = p[k]; q.cat = 'layer'; return q; }), both = must && opens(must), tops = by.top;
@@ -655,7 +655,7 @@ var Engine = (function () {
       var pick = full.shift();
       if ((pick.bad || pick.odd) && out.length) break; // fewer looks are better than one with clashing colors
       pieces(pick.o).forEach(function (p) { used[p.id] = (used[p.id] || 0) + 1; });
-      finish(pick.o, by, ctx, must);
+      finish(pick.o, by, ctx, must, fits);
       out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, bad: pick.bad || pick.odd, reasons: reasons(pick.o, ctx, style, pick.odd) });
     }
     return { outfits: out, missing: missing };
@@ -679,12 +679,14 @@ var Engine = (function () {
   // The part of an outfit that a thumbs-down is about: clothes, not shoes or bag.
   function mixKey(list) { return list.filter(function (p) { return /top|bottom|dress|layer/.test(p.cat); }).map(function (p) { return p.id; }).sort().join(); }
 
-  // Bag and accessory are chosen last, to go with what is already there.
-  function finish(o, by, ctx, must) {
+  // Bag and accessory are chosen last, to go with what is already there. There is always a bag: one that belongs to
+  // the occasion first, another one only when those clash. An accessory is left out when none of them suits.
+  function finish(o, by, ctx, must, fits) {
     ['bag', 'extra'].forEach(function (cat) {
       var base = pieces(o), top = null;
       by[cat].forEach(function (p) {
         var s = p._s + colorScore(base.concat([p])).score * 1.2 - (colorScore(base.concat([p])).bad - colorScore(base).bad) * 8, cosy = p.type === 'scarf' || p.type === 'hat' || p.type === 'gloves';
+        if (cat === 'bag' && !fits(p)) s -= 12;
         if (cosy) s += ctx.feels < 7 ? 4 : ctx.feels > 13 ? -16 : 0;
         else if (cat === 'extra' && ctx.feels < 4) s -= 1;
         if (p.type === 'sunglasses') s += ctx.sunny ? 2 : -4;
@@ -692,7 +694,7 @@ var Engine = (function () {
         if (ctx.windy && (p.type === 'cap' || p.type === 'buckethat')) s -= 3;
         if (!top || s > top.s) top = { p: p, s: s };
       });
-      if (top && (top.p === must || top.s > 0)) o[cat] = top.p;
+      if (top && (cat === 'bag' || top.p === must || top.s > 0)) o[cat] = top.p;
     });
   }
 
@@ -703,6 +705,7 @@ var Engine = (function () {
       if (!by.bottom.length && !by.dress.length) m.push('Add at least one bottom, like jeans, pants or a skirt.');
     }
     if (!by.shoes.length) m.push('Add a pair of shoes to finish the outfits.');
+    else if (!by.bag.length) m.push('Add a bag to finish the outfits.');
     if (ctx.feels < 11 && !by.coat.length) m.push('It is cold and there is no coat available in your wardrobe.');
     else if (ctx.rain && !by.coat.some(function (c) { return c.rain; })) m.push('Rain is likely and none of your available coats is marked rain-ready.');
     return m;

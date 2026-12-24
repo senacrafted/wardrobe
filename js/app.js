@@ -851,12 +851,18 @@
   });
 
   // Mounted screens stay open for days, so keep the forecast current.
-  var lastDay = today0();
-  setInterval(function () {
-    if (document.hidden) return; refreshWeather();
-    if (today0() !== lastDay) { if (S.date === lastDay) S.date = today0(); lastDay = today0(); S.result = null; if (S.tab === 'today' && !S.draft) render(true); }
-  }, 6e4);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshWeather(); });
+  var lastDay = today0(), midnight;
+  // Moves everything to the new day: at midnight sharp, and first thing when the app is opened again after a night.
+  function newDay() {
+    var t = today0(), d = new Date(); clearTimeout(midnight); midnight = setTimeout(newDay, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d + 200);
+    if (t === lastDay) return; var old = lastDay; lastDay = t;
+    if (S.tab === 'today' || S.date < t) S.date = t;
+    if (S.calDay === old) { S.calDay = t; S.month = t.slice(0, 7); }
+    S.result = null; if (!S.ready) return;
+    refreshWeather(true); if (!S.draft && !S.trip && S.tab !== 'settings') render(true);
+  }
+  function awake() { if (document.hidden) return; newDay(); refreshWeather(); }
+  newDay(); setInterval(awake, 6e4); document.addEventListener('visibilitychange', awake); window.addEventListener('pageshow', awake); window.addEventListener('focus', awake);
 
   Store.open(function (err) {
     function fail(e) { main.innerHTML = '<section class="empty"><h2>The wardrobe did not open</h2><p>' + esc(e.message) + '</p></section>'; }
@@ -891,22 +897,28 @@
   function copies() { if (S.ready) Pics.fill(function () { return S.items; }, function () { return !!S.draft || document.hidden; }, function (id, v) { Store.write([['put', 'thumb:' + id, v]], null, true); }, function (n) { if (n) redraw(); }); }
   setInterval(copies, 15000);
 
-  // A Home Screen app can stay open for days, so it looks for a newer version itself and switches to it while nobody is using it.
+  // A Home Screen app can stay open for days, so it looks for a newer version itself and switches to it while nobody is using it,
+  // never right when it is opened. The new files are fetched first, so the switch itself is quick.
   var touched = 0, looked = 0, mine = version(document.documentElement.innerHTML);
   function version(t) { return (/js\/app\.js\?v=([0-9a-f]+)/.exec(t) || [])[1]; }
-  function idle() { return S.ready && !S.draft && !S.trip && !S.busy && !S.places && S.tab !== 'room' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && Date.now() - touched > 6e4; }
+  function idle() { return S.ready && !S.draft && !S.trip && !S.busy && !S.places && S.tab !== 'room' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && Date.now() - touched > 2e4; }
   function newer() {
     if (document.hidden || !window.fetch || !mine || !idle() || Date.now() - looked < 3e4) return; looked = Date.now();
     // "reload" also replaces the copy this device kept, so the restart gets the new page.
     fetch(location.href.split('#')[0], { cache: 'reload' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
       var v = version(t), tried; if (!v || v === mine || !idle()) return;
-      try { tried = sessionStorage.getItem('tried'); sessionStorage.setItem('tried', v); } catch (e) { return; }
-      if (tried !== v) location.reload();
+      try { tried = sessionStorage.getItem('tried'); } catch (e) { return; } if (tried === v) return;
+      return Promise.all((t.match(/(js|css)\/[a-z-]+\.(js|css)\?v=[0-9a-f]+/g) || []).map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); })).then(function () {
+        if (!idle() || document.hidden) { looked = 0; return; }
+        sessionStorage.setItem('tried', v); location.reload();
+      });
     })['catch'](function () {});
   }
   ['touchstart', 'mousedown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = Date.now(); }, true); });
-  document.addEventListener('visibilitychange', newer); window.addEventListener('pageshow', newer);
-  setTimeout(newer, 4000); setInterval(newer, 10 * 6e4);
+  // Being opened counts as being used.
+  function opened() { if (!document.hidden) { touched = Date.now(); setTimeout(newer, 21000); } }
+  document.addEventListener('visibilitychange', opened); window.addEventListener('pageshow', opened);
+  opened(); setInterval(newer, 5 * 6e4);
 
   // Remove the offline copy that earlier versions saved. The wardrobe itself is in IndexedDB and is not touched.
   if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
