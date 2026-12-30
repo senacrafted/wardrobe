@@ -187,14 +187,18 @@ var Engine = (function () {
   ].map(function (t) { return { id: t[0], name: t[1], cat: t[2], warmth: t[3], dressy: t[4], rain: !!t[5] }; });
 
   // Button-ups are a top of their own, or go open over another top. They are saved as tops, but get their own shelf in the app.
-  var OPENS = words('shirt flannel denimshirt linenshirt'), SHELVES = CATS.slice(0, 1).concat([{ id: 'buttonup', name: 'Button-ups' }], CATS.slice(1));
+  var OPENS = words('shirt flannel denimshirt linenshirt'), BASE = words('tank cami'), SHELVES = CATS.slice(0, 1).concat([{ id: 'buttonup', name: 'Button-ups' }], CATS.slice(1));
   function opens(i) { return has(OPENS, i.type); }
   function shelf(i) { return opens(i) ? 'buttonup' : i.cat; }
+  function base(i) { return has(BASE, i.type); }
   // Which place each piece of a look takes. A button-up with another top or a dress is the layer, unless there already is one.
+  // Of two tops that are left, a tank or cami is the one underneath.
   function slots(items) {
-    var o = {}, open = null, other = items.some(function (i) { return i.cat === 'dress'; }), layer = items.some(function (i) { return i.cat === 'layer'; }), tops = items.filter(function (i) { return i.cat === 'top'; });
+    var o = {}, open = null, under = null, other = items.some(function (i) { return i.cat === 'dress'; }), layer = items.some(function (i) { return i.cat === 'layer'; }), tops = items.filter(function (i) { return i.cat === 'top'; }), rest;
     if (!layer && (other || tops.length > 1)) open = tops.filter(opens)[0] || null;
-    items.forEach(function (i) { o[i === open ? 'layer' : i.cat] = i; }); return o;
+    rest = tops.filter(function (i) { return i !== open; });
+    if (rest.length > 1) under = rest.filter(function (i) { return i.type === 'tank'; })[0] || rest.filter(base)[0] || null;
+    items.forEach(function (i) { o[i === open ? 'layer' : i === under ? 'under' : i.cat] = i; }); return o;
   }
 
   var RISES = [{ id: 'low', name: 'Low rise' }, { id: 'mid', name: 'Mid rise' }, { id: 'high', name: 'High rise' }];
@@ -400,7 +404,7 @@ var Engine = (function () {
   function shoeScore(shoe, ctx) {
     var s = 0, open = has(OPEN, shoe.type);
     if (ctx.feels < 16 && open) s -= 7;
-    if (ctx.feels < 8) s += (shoe.warmth - 3) * 1.2;
+    if (ctx.feels < 8) s += (shoe.warmth - 3) * (ctx.feels < 3 ? 2 : 1.2);
     if (ctx.feels > 22) s -= shoe.warmth >= 3 ? 14 : (shoe.warmth - 1.5) * 1.3;
     if (ctx.rain || ctx.snow) {
       if (shoe.rain) s += 3;
@@ -445,6 +449,7 @@ var Engine = (function () {
       if (/overshirt|denimjacket/.test(l.type) && opens(t)) s -= 1.5;
       if (opens(l)) {
         if (!has(UNDER, t.type)) s -= 7; // open over something plain and close, never over another collar
+        else if (/^(shirt|linenshirt)$/.test(l.type) && /turtleneck|fineknit|longsleeve/.test(t.type)) s -= t.type === 'longsleeve' ? 2.5 : 5; // a crisp shirt goes open over a tee or tank; knits go over the shirt
         else if (l.type === 'shirt' && l.dressy > 2) s -= 1; // a dress shirt looks best buttoned
       }
     }
@@ -453,11 +458,11 @@ var Engine = (function () {
       if (b && has(SMARTLEG, b.type) && l.type === 'flannel') s -= 1.5;
       if (c && has(SHORT, c.type)) s -= 1.5; // it hangs out below
     }
-    if (l && l.warmth >= 4 && sh && has(OPEN, sh.type)) s -= 3;
+    if (sh && has(OPEN, sh.type)) { if (l && l.warmth >= 4) s -= 3; else if (ctx.feels < 22 && (c || l && !opens(l) && l.warmth >= 3)) s -= 2.5; } // bare feet under a hoodie or a coat
     if (l && c) {
       if (/blazer|kimono|tunic/.test(l.type) && has(SHORT, c.type)) s -= 8; // the blazer hangs out below
       if (/denimjacket|leatherjacket|overshirt|bomber|trackjacket|fleece/.test(l.type) && has(SHORT, c.type)) s -= 4;
-      if (has(BULKY, l.type) && /denimjacket|leatherjacket/.test(c.type)) s -= 1.2;
+      if ((has(BULKY, l.type) || l.type === 'cardigan') && /denimjacket|leatherjacket|bomber/.test(c.type)) s -= 1.5;
     }
     if (c && b && /woolcoat|trench/.test(c.type) && /joggers|bikeshorts|cargo/.test(b.type)) s -= 1;
     if (sh && jean) {
@@ -526,7 +531,7 @@ var Engine = (function () {
   function hot(ctx) { return ctx.feels >= 24; }
 
   function upperWarmth(o) {
-    return ((o.top || o.dress).warmth) + (o.layer ? o.layer.warmth : 0) + (o.coat ? o.coat.warmth : 0);
+    return ((o.top || o.dress).warmth) + (o.under ? o.under.warmth : 0) + (o.layer ? o.layer.warmth : 0) + (o.coat ? o.coat.warmth : 0);
   }
 
   function scoreCore(o, ctx, style) {
@@ -537,6 +542,7 @@ var Engine = (function () {
     if (Math.abs(d) > 0.7) s -= (Math.abs(d) - 0.7) * (d < 0 ? 1.5 : 1.7);
     if (ctx.feels > 22) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 14;
     if (ctx.feels > 21 && o.layer && o.layer.warmth >= 4) s -= 5;
+    if (ctx.feels >= 24) { if (o.layer && !opens(o.layer)) s -= 6; if (o.top && /longsleeve|turtleneck|fineknit/.test(o.top.type)) s -= 3; } // no knit over the top and no long sleeves in real heat, when there is a choice
     s += legScore(o.dress ? o.dress.warmth : o.bottom.warmth, ctx.feels);
     if (ctx.rain || ctx.snow) s += o.coat ? (o.coat.rain ? 3.5 : -1) : -1.5;
     if (o.coat && o.coat.type === 'raincoat' && !ctx.rain && !ctx.snow) s -= 2;
@@ -554,10 +560,14 @@ var Engine = (function () {
   }
 
   function pieces(o) {
-    return ['coat', 'layer', 'top', 'dress', 'bottom', 'shoes', 'bag', 'extra']
+    return ['coat', 'layer', 'top', 'under', 'dress', 'bottom', 'shoes', 'bag', 'extra']
       .map(function (k) { return o[k]; }).filter(function (x) { return !!x; });
   }
 
+  function piece(raw) {
+    var t = typeById[raw.type] || {};
+    return { id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, pattern: raw.pattern, warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw };
+  }
   // Returns { outfits: [{ items, score, reasons }], missing: [text] }
   function suggest(items, ctx, styleId, opts) {
     opts = opts || {};
@@ -567,10 +577,7 @@ var Engine = (function () {
     CATS.forEach(function (c) { by[c.id] = []; });
     items.forEach(function (raw) {
       if ((raw.wash && !opts.ignoreWash && raw.id !== opts.mustId) || !by[raw.cat]) return;
-      var t = typeById[raw.type] || {}, p = {
-        id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, pattern: raw.pattern,
-        warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw
-      };
+      var p = piece(raw);
       p._s = styleScore(raw, style) + (rand() - 0.5) * jitter * 2;
       if (raw.fav) p._s += 0.5;
       if (opts.bonus && opts.bonus[raw.id]) p._s += opts.bonus[raw.id];
@@ -593,6 +600,12 @@ var Engine = (function () {
     }
 
     var missing = gaps(by, ctx, must);
+    // Pairs the owner saved or wore count for a look, pairs from looks that were turned down count against it.
+    function liked(o) {
+      var l = pieces(o), s = 0, i, j; if (!opts.pairs) return 0;
+      for (i = 0; i < l.length; i++) for (j = i + 1; j < l.length; j++) s += opts.pairs[l[i].id < l[j].id ? l[i].id + '|' + l[j].id : l[j].id + '|' + l[i].id] || 0;
+      return Math.max(-8, Math.min(3, s));
+    }
     function addBase(o) {
       var list = pieces(o), s = 0;
       list.forEach(function (p) { s += p._s; });
@@ -620,7 +633,7 @@ var Engine = (function () {
         if (l && b.o.top && l.id === b.o.top.id) return;
         coats.forEach(function (c) {
           var o = { top: b.o.top, bottom: b.o.bottom, dress: b.o.dress, layer: l, coat: c };
-          cores.push({ o: o, score: scoreCore(o, ctx, style) });
+          cores.push({ o: o, score: scoreCore(o, ctx, style) + liked(o) });
         });
       });
     });
@@ -637,7 +650,7 @@ var Engine = (function () {
       var legs = c.o.dress || c.o.bottom, shoes = by.shoes.filter(function (sh) { return sh === must || !misfit(sh, legs); }), top = null; if (!shoes.length) shoes = [null];
       shoes.forEach(function (sh) {
         var o = { top: c.o.top, bottom: c.o.bottom, dress: c.o.dress, layer: c.o.layer, coat: c.o.coat, shoes: sh };
-        var s = scoreCore(o, ctx, style) + (sh ? shoeScore(sh, ctx) - (misfit(sh, legs) ? 12 : 0) : by.shoes.length ? -12 : 0);
+        var s = scoreCore(o, ctx, style) + liked(o) + (sh ? shoeScore(sh, ctx) - (misfit(sh, legs) ? 12 : 0) : by.shoes.length ? -12 : 0);
         if (!top || s > top.score) top = { o: o, score: s };
       });
       top.off = pieces(top.o).filter(function (p) { return p.cat !== 'coat' && !fits(p); }).length; top.bad = colorScore(pieces(top.o)).bad; top.odd = misfit(top.o.shoes, legs) || !top.o.shoes && by.shoes.length > 0; full.push(top);
@@ -655,7 +668,7 @@ var Engine = (function () {
       var pick = full.shift();
       if ((pick.bad || pick.odd) && out.length) break; // fewer looks are better than one with clashing colors
       pieces(pick.o).forEach(function (p) { used[p.id] = (used[p.id] || 0) + 1; });
-      finish(pick.o, by, ctx, must, fits);
+      tuck(pick.o, tops, ctx); finish(pick.o, by, ctx, must, fits, used); if (pick.o.bag) used[pick.o.bag.id] = (used[pick.o.bag.id] || 0) + 1;
       out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, bad: pick.bad || pick.odd, reasons: reasons(pick.o, ctx, style, pick.odd) });
     }
     return { outfits: out, missing: missing };
@@ -681,12 +694,26 @@ var Engine = (function () {
 
   // Bag and accessory are chosen last, to go with what is already there. There is always a bag: one that belongs to
   // the occasion first, another one only when those clash. An accessory is left out when none of them suits.
-  function finish(o, by, ctx, must, fits) {
+  // A tank or cami underneath: always under something sheer, and for warmth when a look is light for the cold.
+  function tuck(o, tops, ctx) {
+    var t = o.top, need, top = null, list = pieces(o), was; if (!t || base(t) || /bodysuit|bandeau|bralette|corset|sportsbra|halter|croptop|offshoulder/.test(t.type)) return;
+    need = t.type === 'sheertop' ? 2 : ctx.feels < 12 && !/turtleneck|fineknit/.test(t.type) && upperWarmth(o) - warmthTarget(ctx.feels) < -1.2 ? 1 : 0; if (!need) return;
+    was = colorScore(list).bad;
+    tops.forEach(function (p) {
+      if (!base(p) || p.id === t.id || o.layer && p.id === o.layer.id || need < 2 && (p.type !== 'tank' || p.pattern && p.pattern !== 'solid')) return; // for warmth: a plain tank
+      var s = (p.pattern && p.pattern !== 'solid' ? -2 : 0) + (p.color === t.color ? 2 : 0) + (/^(white|black|cream|beige|lightgrey)$/.test(p.color) ? 1 : 0.2) - (colorScore(list.concat([p])).bad - was) * 8 + Math.max(-3, Math.min(0, p._s * 0.1)); // one that is resting or packed for another day only when it is needed
+      if (!top || s > top.s) top = { p: p, s: s };
+    });
+    if (top && top.s > (need > 1 ? -4 : 0)) o.under = top.p;
+  }
+
+  function finish(o, by, ctx, must, fits, used) {
     ['bag', 'extra'].forEach(function (cat) {
       var base = pieces(o), top = null;
       by[cat].forEach(function (p) {
         var s = p._s + colorScore(base.concat([p])).score * 1.2 - (colorScore(base.concat([p])).bad - colorScore(base).bad) * 8, cosy = p.type === 'scarf' || p.type === 'hat' || p.type === 'gloves';
         if (cat === 'bag' && !fits(p)) s -= 12;
+        if (cat === 'bag' && used && used[p.id]) s -= used[p.id] * 1.5; // the three looks do not all get the same bag
         if (cosy) s += ctx.feels < 7 ? 4 : ctx.feels > 13 ? -16 : 0;
         else if (cat === 'extra' && ctx.feels < 4) s -= 1;
         if (p.type === 'sunglasses') s += ctx.sunny ? 2 : -4;
@@ -725,6 +752,7 @@ var Engine = (function () {
     if (odd) r.push(o.shoes ? 'These shoes are not made for this shape, but nothing in your wardrobe suits them better yet.' : 'None of your shoes that are free suit this one, so the shoes are left out.');
     if (o.bottom && o.top && has(LOOSE, o.bottom.type) && has(NEAT, o.top.type)) r.push('A closer-fitting top balances the loose ' + (/skirt/.test(o.bottom.type) ? 'skirt.' : /jeans/.test(o.bottom.type) ? 'jeans.' : 'pants.'));
     if (o.layer && opens(o.layer)) r.push('Wear the ' + typeById[o.layer.type].name.toLowerCase() + ' open over the ' + typeById[(o.top || o.dress).type].name.toLowerCase() + '.');
+    if (o.under) r.push('The ' + typeById[o.under.type].name.toLowerCase() + ' goes underneath' + (o.top && o.top.type === 'sheertop' ? ' the sheer top.' : ', for warmth.'));
     if (c.patterned === 1) r.push('One pattern, so everything else stays plain.');
     if (d < -2.2) { warm = 'light'; r.push('A little light for this weather, so add something warm underneath.'); }
     else if (d > 2.2) { warm = 'warm'; r.push('This may feel warm, so be ready to take a layer off.'); }
@@ -736,9 +764,16 @@ var Engine = (function () {
     return { text: r, feels: t, style: style.name };
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  // The words for a look that already exists: one that was worn, saved, or shown earlier today.
+  function explain(items, ctx, styleId) {
+    var style = styleById[styleId] || STYLES[0], at = slots(items), o = {}, k;
+    for (k in at) o[k] = piece(at[k]);
+    if (!(o.top || o.dress) || !(o.dress || o.bottom)) return { text: [], feels: Math.round(ctx.feels), style: style.name };
+    return reasons(o, ctx, style, false);
+  }
 
   return {
-    COLORS: COLORS, CATS: CATS, SHELVES: SHELVES, shelf: shelf, opens: opens, slots: slots, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
+    COLORS: COLORS, CATS: CATS, SHELVES: SHELVES, shelf: shelf, opens: opens, base: base, slots: slots, explain: explain, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
     readColors: readColors, family: family, echoes: echoes, clash: clash, shapeScore: shapeScore, misfit: misfit, MISFIT: MISFIT,
     styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey

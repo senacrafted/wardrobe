@@ -83,7 +83,7 @@ var Backup = (function () {
   function cleanTrip(t) {
     if (!t || !id(t.id) || !Array.isArray(t.days)) return null;
     var packed = {}; Object.keys(t.packed || {}).forEach(function (k) { if (id(k) && t.packed[k]) packed[id(k)] = true; });
-    var days = t.days.filter(function (d) { return d && Track.isKey(d.date); }).slice(0, 21).map(function (d) { return { date: d.date, items: ids(d.items), wx: str(d.wx, 120) }; });
+    var days = t.days.filter(function (d) { return d && Track.isKey(d.date); }).slice(0, 21).map(function (d) { var w = d.w && typeof d.w.feels === 'number' ? d.w : null; return { date: d.date, items: ids(d.items), wx: str(d.wx, 120), w: w ? { feels: num(w.feels, -40, 50, 16), lo: num(w.lo, -40, 50, 13), hi: num(w.hi, -40, 50, 19), rain: !!w.rain, snow: !!w.snow, sunny: !!w.sunny, windy: !!w.windy } : null }; });
     return days.length ? { id: id(t.id), name: str(t.name, 60), place: str(t.place, 80), days: days, packed: packed, style: Engine.style(t.style) ? t.style : Engine.STYLES[0].id } : null;
   }
   function cleanBody(m) { return m && img(m.photo) ? { photo: img(m.photo), ratio: num(m.ratio, 0.05, 20, 0.4), cut: !!m.cut } : null; }
