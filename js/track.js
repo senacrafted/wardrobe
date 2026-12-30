@@ -22,9 +22,9 @@ var Track = (function () {
     sweatshirt: 3, ziphoodie: 3, fleece: 5, trackjacket: 3, knitvest: 5, overshirt: 4, flannel: 3, denimshirt: 3, linenshirt: 1, shrug: 5, kimono: 4,
     bra: 3, straplessbra: 3, pushupbra: 3, panties: 1, shapewear: 1, thermals: 1, socks: 1, tights: 1, bikini: 1, swimsuit: 1, coverup: 2, pajamas: 3, robe: 5 };
   // A piece that was worn rests for a week and then comes back by itself. Nothing is asked about washing.
-  // back: when the owner said it can be worn again sooner.
+  // back: when the owner said it can be worn again sooner. Coats, shoes and bags are worn day after day, so they do not rest.
   var RESTDAYS = 7;
-  function restLeft(i, k) { var t = date(k).getTime(), d; if (!/^(top|bottom|dress|layer)$/.test(i.cat) || !i.lastWorn || i.lastWorn <= (i.back || 0) || t < i.lastWorn) return 0; // coats, shoes and bags are worn day after day d = RESTDAYS - Math.round((t - i.lastWorn) / 864e5); return d > 0 ? d : 0; }
+  function restLeft(i, k) { var t = date(k).getTime(), d; if (!/^(top|bottom|dress|layer)$/.test(i.cat) || !i.lastWorn || i.lastWorn <= (i.back || 0) || t < i.lastWorn) return 0; d = RESTDAYS - Math.round((t - i.lastWorn) / 864e5); return d > 0 ? d : 0; }
   function resting(i, k) { return restLeft(i, k) > 0; }
   function washAfter(type) { var t = Engine.type(type); return WASH[type] || (t && t.cat === 'top' ? 1 : 0); }
 
