@@ -174,7 +174,9 @@ var ngt = [pc('g1', 'sheertop', 'grey'), pc('g2', 'bodysuit', 'black'), pc('g3',
 ngt.forEach(function (i, n) { i.styles = n < 6 || n === 9 ? ['nightout'] : ['casual', 'scandi']; });
 [-2, 4, 10].forEach(function (f) { for (var q = 1; q < 8; q++) Engine.suggest(ngt, cx(f), 'nightout', { seed: q * 7 }).outfits.forEach(function (o) { ok(!Engine.slots(o.items).layer, 'night out at ' + f + ' with ' + types(o)); }); });
 ngt.forEach(function (i) { i.styles = ['casual']; }); [-2, 4].forEach(function (f) { for (var q = 1; q < 8; q++) Engine.suggest(ngt, cx(f), 'casual', { seed: q * 7 }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top.type === 'sheertop' && s.layer), 'sheer top covered by ' + (s.layer || {}).type); }); });
-ok(Engine.clash('purple', 'grey') === 1 && Engine.clash('purple', 'black') === 1 && Engine.clash('purple', 'white') === 0, 'purple is not for black and dark grey');
+ok(Engine.clash('purple', 'grey') === 0 && Engine.clash('purple', 'midgrey') === 0 && Engine.clash('purple', 'black') === 1 && Engine.clash('purple', 'white') === 0, 'purple goes with grey, less with black');
+ok(Engine.clash('brown', 'burgundy') === 0 && Engine.clash('black', 'camel') === 0 && Engine.clash('lightblue', 'red') === 0, 'pairs from the color charts');
+ok(Engine.colorScore([{ color: 'brown' }, { color: 'blue' }]).score > Engine.colorScore([{ color: 'lightgrey' }, { color: 'blue' }]).score, 'brown with blue gets a plus');
 // What the owner turned down or saved moves the pairs.
 var pr = {}, first = Engine.suggest(Samples, cx(15), 'minimal', { seed: 9 }).outfits[0], a1 = Engine.slots(first.items); pr[[a1.top.id, a1.bottom.id].sort().join('|')] = -6;
 Engine.suggest(Samples, cx(15), 'minimal', { seed: 9, pairs: pr }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top && s.bottom && s.top.id === a1.top.id && s.bottom.id === a1.bottom.id), 'a turned-down pair stays away'); });
