@@ -32,7 +32,9 @@
   function wearable(c) { return c.id !== 'other'; }
   function today0() { return Track.key(new Date()); }
   function dayName(k, long) { var t = today0(); return k === t ? 'Today' : k === Track.add(t, 1) ? 'Tomorrow' : Track.date(k).toLocaleDateString('en-US', long ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', day: 'numeric' }); }
-  function under(i) { return esc(i.wash ? 'Needs washing' : [i.brand, i.size].filter(Boolean).join(', ') || Engine.type(i.type).name); }
+  function rest(i) { return Track.resting(i, today0()); }
+  function restMap(k) { var m = {}; S.items.forEach(function (i) { if (Track.resting(i, k)) m[i.id] = 1; }); return m; }
+  function under(i, r) { var n = r ? Track.restLeft(i, today0()) : 0; return esc(n ? 'Worn, back in ' + n + (n === 1 ? ' day' : ' days') : [i.brand, i.size].filter(Boolean).join(', ') || Engine.type(i.type).name); }
   function uid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
   function saveFail(e) { toast(e && e.name === 'QuotaExceededError' ? 'Not saved: this device is out of storage space.' : 'Not saved. Please try again.'); }
   function saveSet(cb) { Store.write([['put', 'set', S.set]], function (e) { if (e) saveFail(e); if (cb) cb(e); }); }
@@ -90,11 +92,11 @@
     // another style, a piece that went to the wash or a real change in the weather bring new ones.
     var sh = S.shown[S.date], key = S.set.style + '|' + (S.must || ''), st = sh && sh.sets && sh.sets[key], on = {};
     dayEntries(S.date).forEach(function (d) { d.items.forEach(function (id) { on[id] = 1; }); });
-    if (st && st.n === (sh.n || 0) && Math.abs(st.f - c.feels) < 7 && st.l.length && st.l.every(function (l) { return l.i.every(function (id) { var i = byId(id); return i && (!i.wash || on[id]); }) && S.set.nope.indexOf(Engine.mixKey(l.i.map(byId))) < 0; })) {
+    if (st && st.n === (sh.n || 0) && Math.abs(st.f - c.feels) < 7 && st.l.length && st.l.every(function (l) { return l.i.every(function (id) { var i = byId(id); return i && (!Track.resting(i, S.date) || on[id]); }) && S.set.nope.indexOf(Engine.mixKey(l.i.map(byId))) < 0; })) {
       S.result = { outfits: st.l.map(function (l) { var items = l.i.map(byId); return { items: items, style: l.s || undefined, reasons: Engine.explain(items, c, l.s || S.set.style) }; }), missing: st.m || [] };
       S.pick = Math.min(st.p || 0, st.l.length - 1); return;
     }
-    S.result = Engine.suggest(S.items, c, S.set.style, { seed: Track.seed(S.date, (S.shown[S.date] || {}).n), bonus: Track.rest(S.items, S.days, S.shown, S.date), mustId: S.must, avoid: S.set.nope, pairs: taste() }); S.pick = 0;
+    S.result = Engine.suggest(S.items, c, S.set.style, { seed: Track.seed(S.date, (S.shown[S.date] || {}).n), bonus: Track.rest(S.items, S.days, S.shown, S.date), mustId: S.must, avoid: S.set.nope, pairs: taste(), rest: restMap(S.date) }); S.pick = 0;
     if (S.date < today0() || !S.result.outfits.length) return;
     sh = S.shown[S.date] || (S.shown[S.date] = { i: [], n: 0 }); if (!sh.sets || Object.keys(sh.sets).length > 7) sh.sets = {};
     sh.sets[key] = { n: sh.n || 0, f: c.feels, p: 0, m: S.result.missing, l: S.result.outfits.map(function (o) { return { i: o.items.map(function (i) { return i.id; }), s: o.style || '' }; }) };
@@ -111,7 +113,7 @@
     var at = Engine.slots(items), over = at.layer, below = at.under; if (over && !Engine.opens(over)) over = null;
     return '<ol class="key">' + items.map(function (i, n) {
       var how = i === over ? 'worn open' : i === below ? 'underneath' : '';
-      return '<li><button type="button" data-act="edit" data-arg="' + esc(i.id) + '"><b>' + (n + 1) + '.</b><span><i>' + esc(title(i)) + '</i>' + (i.wash || i.brand || i.size || how ? ' <small>' + [i.wash || i.brand || i.size ? under(i) : '', how].filter(Boolean).join(', ') + '</small>' : '') + '</span></button></li>';
+      return '<li><button type="button" data-act="edit" data-arg="' + esc(i.id) + '"><b>' + (n + 1) + '.</b><span><i>' + esc(title(i)) + '</i>' + (i.brand || i.size || how ? ' <small>' + [i.brand || i.size ? under(i) : '', how].filter(Boolean).join(', ') + '</small>' : '') + '</span></button></li>';
     }).join('') + '</ol>';
   }
   // The outfit laid out side by side on paper. Positions are percentages: left, top, width, height. Nothing overlaps.
@@ -207,7 +209,7 @@
     h += '<div class="chips tabs" data-tabs="room">' + Engine.SHELVES.filter(wearable).map(function (c) { return chip('room-cat', c.id, c.name, S.roomCat === c.id); }).join('') + '</div>';
     h += l.length ? '<div class="tiles">' + l.map(function (i) {
       var is = !!wearing(i);
-      return '<button type="button" class="tile' + (is ? ' sel' : '') + (i.wash ? ' washing' : '') + '" aria-pressed="' + is + '" data-act="try" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + (hits[i.id] ? '<span class="hit">Matches the ' + Engine.color(hits[i.id]).name.toLowerCase() + '</span>' : under(i)) + '</small></button>';
+      return '<button type="button" class="tile' + (is ? ' sel' : '') + (rest(i) ? ' washing' : '') + '" aria-pressed="' + is + '" data-act="try" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + (hits[i.id] ? '<span class="hit">Matches the ' + Engine.color(hits[i.id]).name.toLowerCase() + '</span>' : under(i, true)) + '</small></button>';
     }).join('') + '</div>' : '<p class="soft pad">Nothing in this category yet.</p>' + btn('add', 'Add a piece');
     if (on.length) h += '<h2 class="new">Your look</h2><p>' + on.map(function (i) { return esc(title(i)); }).join(', ') + '</p><div class="row">' + btn('room-wear', wearLabel()) + btn('room-save', 'Save look', 'btn ghost') + '</div>';
     else if (l.length) h += '<p class="soft">Tap a piece to put it on. Tap it again to take it off.</p>';
@@ -216,14 +218,14 @@
 
   // ---------- wardrobe ----------
   function match(i) {
-    if (S.filter === 'wash' ? !i.wash : S.filter !== 'all' && Engine.shelf(i) !== S.filter) return false;
+    if (S.filter === 'wash' ? !rest(i) : S.filter !== 'all' && Engine.shelf(i) !== S.filter) return false;
     return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name, i.accent ? Engine.color(i.accent).name : ''].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
   }
   function grid() {
     var l = S.items.filter(match).sort(function (a, b) { return b.added - a.added; });
     if (!l.length) return '<p class="soft pad">' + (S.items.length ? 'Nothing here matches.' : 'Your wardrobe is empty. Add your first piece.') + '</p>';
     return '<div class="grid">' + l.map(function (i) {
-      return '<button type="button" class="card' + (i.wash ? ' washing' : '') + '" data-act="edit" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + under(i) + '</small></button>';
+      return '<button type="button" class="card' + (rest(i) ? ' washing' : '') + '" data-act="edit" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + esc(title(i)) + '</b><small>' + under(i, true) + '</small></button>';
     }).join('') + '</div>';
   }
   // Pieces saved with a photo while everything was left on the starting choice.
@@ -275,8 +277,8 @@
     var sample = S.items.some(function (i) { return i.sample; });
     return '<header class="top">' + head('Your', 'wardrobe') + btn('add', 'Add a piece') + '</header>' +
       '<input class="search" id="q" type="text" autocorrect="off" placeholder="Search name, brand, size or color" aria-label="Search" value="' + esc(S.q) + '">' +
-      '<div class="chips tabs" data-tabs="filter">' + chip('filter', 'all', 'All ' + S.items.length, S.filter === 'all') + Engine.SHELVES.map(function (c) { return chip('filter', c.id, c.name, S.filter === c.id); }).join('') + chip('filter', 'wash', 'Needs washing ' + S.items.filter(function (i) { return i.wash; }).length, S.filter === 'wash') + '</div>' +
-      (S.filter === 'wash' && S.items.some(function (i) { return i.wash; }) ? '<p>' + btn('washed', 'Everything is washed') + '</p>' : '') +
+      '<div class="chips tabs" data-tabs="filter">' + chip('filter', 'all', 'All ' + S.items.length, S.filter === 'all') + Engine.SHELVES.map(function (c) { return chip('filter', c.id, c.name, S.filter === c.id); }).join('') + chip('filter', 'wash', 'Worn this week ' + S.items.filter(rest).length, S.filter === 'wash') + '</div>' +
+      (S.filter === 'wash' && S.items.some(rest) ? '<p class="soft">These come back by themselves a week after you wore them.</p><p>' + btn('washed', 'Make all available now') + '</p>' : '') +
       (sample ? '<p class="note">These include example clothes. ' + btn('unsample', 'Remove examples', 'link') + '</p>' : '') + colorBox() + '<div id="batch">' + batchBox() + '</div><div id="grid">' + grid() + '</div>';
   }
 
@@ -523,15 +525,16 @@
       '<div class="f"><label for="f-link">Product link</label><div class="row tight"><input id="f-link" data-f="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://" value="' + esc(d.link) + '">' + btn('lookup', 'Look up') + '</div>' +
       '<div class="two even">' + field('brand', 'Brand', 'Uniqlo') + field('name', 'Exact product', title({ color: d.color, type: d.type, rise: d.rise })) + '</div><div class="two three">' + field('size', 'Size', 'M') + field('price', 'Price, ' + S.set.cur, '0', 'type="text" inputmode="decimal"') + field('bought', 'Bought on', '', 'type="date"') + '</div>' +
       readBox() + '<label>What is it?</label><div class="chips">' + Engine.SHELVES.map(function (c) { return chip('cat', c.id, c.name, Engine.shelf(d) === c.id); }).join('') + '</div><div class="chips sub">' + Engine.TYPES.filter(function (t) { return shelfOf(t) === Engine.shelf(d); }).map(function (t) { return chip('type', t.id, t.name, d.type === t.id); }).join('') + '</div>' +
+      (/^(top|layer|dress|bottom)$/.test(d.cat) ? '<label>See-through</label><div class="chips">' + [['no', 'Not sheer'], ['semi', 'Semi sheer'], ['full', 'Sheer']].map(function (x) { return chip('sheer', x[0], x[1], (Engine.sheer(d) || 'no') === x[0]); }).join('') + '</div>' : '') +
       (d.cat === 'bottom' ? '<label>Rise</label><div class="chips">' + Engine.RISES.map(function (x) { return chip('rise', x.id, x.name, d.rise === x.id); }).join('') + '</div>' : '') +
       hues() + '<label>Pattern</label><div class="chips">' + Engine.PATTERNS.map(function (p) { return chip('pattern', p.id, p.name, d.pattern === p.id); }).join('') + '</div>' +
       '<label>Works for these styles</label><div class="chips">' + Engine.STYLES.map(function (s) { return chip('tag', s.id, s.name, d.styles.indexOf(s.id) >= 0); }).join('') + '</div>' +
       fold('more', 'More details') + (!S.fold.more ? '' : '<label>Warmth</label><div class="chips">' + w.map(function (n, i) { return chip('warmth', i + 1, n, d.warmth === i + 1); }).join('') + '</div>' +
       '<label>How dressy</label><div class="chips">' + ['Relaxed', 'Smart casual', 'Dressy'].map(function (n, i) { return chip('dressy', i + 1, n, d.dressy === i + 1); }).join('') + '</div>' +
       (d.cat === 'coat' || d.cat === 'shoes' ? '<label>Weather</label><div class="chips">' + chip('rain', '', 'Fine in the rain', d.rain) + '</div>' : '') +
-      '<label>Wash after</label><div class="chips">' + [1, 2, 3, 4, 5, 6, 10, 0].map(function (n) { return chip('after', n, n ? times(n) : 'Never counts', (d.after || 0) === n); }).join('') + '</div><div class="chips">' + chip('wash', '', 'Needs washing now', d.wash) + chip('fav', '', 'Favorite', d.fav) + '</div>' +
+      '<div class="chips">' + chip('fav', '', 'Favorite', d.fav) + '</div>' +
       '<div class="two even">' + field('notes', 'Notes', 'Fabric, fit, care') + '</div>') +
-      (S.isNew ? '' : '<p class="soft">' + (d.worn ? times(d.worn) + ', last on ' + new Date(d.lastWorn).toLocaleDateString() + (d.price ? '. ' + money(d.price / d.worn) + ' per wear' : '') + (d.after ? '. ' + (d.since || 0) + ' of ' + d.after + ' wears since washing' : '') : 'Not worn yet') + '</p>') +
+      (S.isNew ? '' : '<p class="soft">' + (d.worn ? times(d.worn) + ', last on ' + new Date(d.lastWorn).toLocaleDateString() + (d.price ? '. ' + money(d.price / d.worn) + ' per wear' : '') + (Track.resting(d, today0()) ? '. Back in ' + Track.restLeft(d, today0()) + ' days' : '') : 'Not worn yet') + '</p>' + (Track.resting(d, today0()) ? '<p>' + btn('wash', 'Available again now', 'btn ghost') + '</p>' : '')) +
       '<div class="row">' + btn('save', S.isNew ? 'Add to wardrobe' : 'Save changes') + (S.isNew ? '' : (d.cat === 'other' ? '' : btn('around', 'Build an outfit around this', 'btn ghost')) + btn('delete', 'Delete', 'link danger')) + '</div></div></div>';
     return h;
   }
@@ -749,8 +752,8 @@
     did: function (a) { var p = S.days.filter(function (d) { return d.id === a; })[0], n; if (!p) return; n = copy(p); n.done = true; commit(n, live(p), false, [], 'Noted.'); },
     undo: function (a) { var p = S.days.filter(function (d) { return d.id === a; })[0]; if (p) commit(null, live(p), p.done ? p : false, [a], 'Removed.'); },
     washed: function () {
-      var l = S.items.filter(function (i) { return i.wash; }).map(function (i) { i = copy(i); i.wash = false; i.since = 0; return i; });
-      Store.write(l.map(function (i) { return ['put', 'item:' + i.id, i]; }), function (e) { if (e) return saveFail(e); l.forEach(function (u) { S.items = S.items.map(function (i) { return i.id === u.id ? u : i; }); }); S.result = null; S.filter = 'all'; render(); toast('Fresh and ready to wear.'); });
+      var l = S.items.filter(rest).map(function (i) { i = copy(i); i.wash = false; i.since = 0; i.back = Date.now(); return i; });
+      Store.write(l.map(function (i) { return ['put', 'item:' + i.id, i]; }), function (e) { if (e) return saveFail(e); l.forEach(function (u) { S.items = S.items.map(function (i) { return i.id === u.id ? u : i; }); }); S.result = null; S.filter = 'all'; render(); toast('All available again.'); });
     },
     month: function (a) { var d = new Date(+S.month.slice(0, 4), +S.month.slice(5) - 1 + +a, 1); S.month = Track.key(d).slice(0, 7); S.calDay = S.month === today0().slice(0, 7) ? today0() : S.month + '-01'; render(true); },
     'cal-day': function (a) { S.calDay = a; render(true); var n = document.getElementById('day'); if (n && dayEntries(a).length) window.scrollTo(0, Math.max(0, n.getBoundingClientRect().top + window.pageYOffset - 64)); },
@@ -806,9 +809,10 @@
     color: function (a) { var d = S.draft; d.color = a; d.hex = Engine.color(a).hex; own('m'); if (d.accent === a) d.accent = d.ahex = ''; S.fold.main = false; auto(); render(true); },
     accent: function (a) { var d = S.draft; d.accent = a === d.color ? '' : a; d.ahex = d.accent ? Engine.color(a).hex : ''; own('a'); S.fold.acc = false; render(true); },
     repick: function (k) { S.draft.mine = (S.draft.mine || '').replace(k, ''); S.fold.main = S.fold.acc = false; pick(); render(true); }, 'color-all': colorAll, 'color-keep': function () { colorAll(true); }, pattern: function (a) { S.patted = true; S.draft.pattern = a; auto(); render(true); },
+    sheer: function (a) { S.draft.sheer = a; render(true); },
     rise: function (a) { S.draft.rise = S.draft.rise === a ? '' : a; render(true); },
     warmth: function (a) { S.draft.warmth = +a; render(true); }, dressy: function (a) { S.draft.dressy = +a; auto(); render(true); },
-    rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = !S.draft.wash; if (!S.draft.wash) S.draft.since = 0; render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
+    rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = false; S.draft.since = 0; S.draft.back = Date.now(); render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
     tag: function (a) { var l = S.draft.styles, i = l.indexOf(a); S.touched = true; if (i < 0) l.push(a); else l.splice(i, 1); render(true); },
     cut: function () { S.loop = null; if (S.raw) usePhoto(S.raw, !S.draft.cut); render(true); },
     save: function () {

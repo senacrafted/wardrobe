@@ -583,7 +583,7 @@ var Engine = (function () {
 
   function piece(raw) {
     var t = typeById[raw.type] || {};
-    return { id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, pattern: raw.pattern, warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw };
+    return { id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, pattern: raw.pattern, sheer: raw.sheer, warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw };
   }
   // Returns { outfits: [{ items, score, reasons }], missing: [text] }
   function suggest(items, ctx, styleId, opts) {
@@ -593,7 +593,7 @@ var Engine = (function () {
     var now = opts.now || Date.now(), n = opts.count || 3, by = {}, must = null, bases = [], cores = [], full = [], out = [], used = {};
     CATS.forEach(function (c) { by[c.id] = []; });
     items.forEach(function (raw) {
-      if ((raw.wash && !opts.ignoreWash && raw.id !== opts.mustId) || !by[raw.cat]) return;
+      if ((opts.rest && opts.rest[raw.id] && raw.id !== opts.mustId) || !by[raw.cat]) return; // worn this week
       var p = piece(raw);
       p._s = styleScore(raw, style) + (rand() - 0.5) * jitter * 2;
       if (raw.fav) p._s += 0.5;
@@ -714,13 +714,16 @@ var Engine = (function () {
   // Bag and accessory are chosen last, to go with what is already there. There is always a bag: one that belongs to
   // the occasion first, another one only when those clash. An accessory is left out when none of them suits.
   // A tank or cami underneath: always under something sheer, and for warmth when a look is light for the cold.
+  // How see-through a piece is: 'full', 'semi' or ''. Nothing is sheer unless the owner says so; only the mesh or sheer top starts as sheer.
+  function sheer(i) { return i.sheer === 'full' || i.sheer === 'semi' ? i.sheer : i.sheer !== 'no' && i.type === 'sheertop' ? 'full' : ''; }
   function tuck(o, tops, ctx) {
-    var t = o.top, need, top = null, list = pieces(o), was; if (!t || base(t) || /bodysuit|bandeau|bralette|corset|sportsbra|halter|croptop|offshoulder/.test(t.type)) return;
-    need = t.type === 'sheertop' ? 2 : ctx.feels < 12 && !/turtleneck|fineknit/.test(t.type) && upperWarmth(o) - warmthTarget(ctx.feels) < -1.2 ? 1 : 0; if (!need) return;
+    var t = o.top, need, top = null, list = pieces(o), was, sh = t && sheer(t); if (!t || base(t) || !sh && /bodysuit|bandeau|bralette|corset|sportsbra|halter|croptop|offshoulder/.test(t.type)) return;
+    need = sh ? 2 : ctx.feels < 12 && !/turtleneck|fineknit/.test(t.type) && upperWarmth(o) - warmthTarget(ctx.feels) < -1.2 ? 1 : 0; if (!need) return;
     was = colorScore(list).bad;
     tops.forEach(function (p) {
       if (!base(p) || p.id === t.id || o.layer && p.id === o.layer.id || need < 2 && (p.type !== 'tank' || p.pattern && p.pattern !== 'solid')) return; // for warmth: a plain tank
-      var s = (p.pattern && p.pattern !== 'solid' ? -2 : 0) + (p.color === t.color ? 2 : 0) + (/^(white|black|cream|beige|lightgrey)$/.test(p.color) ? 1 : 0.2) - (colorScore(list.concat([p])).bad - was) * 8 + Math.max(-3, Math.min(0, p._s * 0.1)); // one that is resting or packed for another day only when it is needed
+      // Under a semi sheer top the piece should disappear: light and plain, never darker than the top. Under a fully sheer one it is seen, so it has to match.
+      var s = (sh === 'semi' ? (/^(white|cream|beige|lightgrey)$/.test(p.color) ? 1.5 : 0) - Math.max(0, light(t) - light(p) - 0.12) * 6 : 0) + (sheer(p) ? -6 : 0) + (p.pattern && p.pattern !== 'solid' ? -2 : 0) + (p.color === t.color ? 2 : 0) + (/^(white|black|cream|beige|lightgrey)$/.test(p.color) ? 1 : 0.2) - (colorScore(list.concat([p])).bad - was) * 8 + Math.max(-3, Math.min(0, p._s * 0.1)); // one that is resting or packed for another day only when it is needed
       if (!top || s > top.s) top = { p: p, s: s };
     });
     if (top && top.s > (need > 1 ? -4 : 0)) o.under = top.p;
@@ -771,7 +774,7 @@ var Engine = (function () {
     if (odd) r.push(o.shoes ? 'These shoes are not made for this shape, but nothing in your wardrobe suits them better yet.' : 'None of your shoes that are free suit this one, so the shoes are left out.');
     if (o.bottom && o.top && has(LOOSE, o.bottom.type) && has(NEAT, o.top.type)) r.push('A closer-fitting top balances the loose ' + (/skirt/.test(o.bottom.type) ? 'skirt.' : /jeans/.test(o.bottom.type) ? 'jeans.' : 'pants.'));
     if (o.layer && opens(o.layer)) r.push('Wear the ' + typeById[o.layer.type].name.toLowerCase() + ' open over the ' + typeById[(o.top || o.dress).type].name.toLowerCase() + '.');
-    if (o.under) r.push('The ' + typeById[o.under.type].name.toLowerCase() + ' goes underneath' + (o.top && o.top.type === 'sheertop' ? ' the sheer top.' : ', for warmth.'));
+    if (o.under) r.push('The ' + typeById[o.under.type].name.toLowerCase() + ' goes underneath' + (o.top && sheer(o.top) ? (sheer(o.top) === 'semi' ? ' the semi sheer top.' : ' the sheer top.') : ', for warmth.'));
     if (c.patterned === 1) r.push('One pattern, so everything else stays plain.');
     if (d < -2.2) { warm = 'light'; r.push('A little light for this weather, so add something warm underneath.'); }
     else if (d > 2.2) { warm = 'warm'; r.push('This may feel warm, so be ready to take a layer off.'); }
@@ -792,7 +795,7 @@ var Engine = (function () {
   }
 
   return {
-    COLORS: COLORS, CATS: CATS, SHELVES: SHELVES, shelf: shelf, opens: opens, base: base, slots: slots, explain: explain, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
+    COLORS: COLORS, CATS: CATS, SHELVES: SHELVES, shelf: shelf, opens: opens, base: base, sheer: sheer, slots: slots, explain: explain, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
     readColors: readColors, family: family, echoes: echoes, clash: clash, shapeScore: shapeScore, misfit: misfit, MISFIT: MISFIT,
     styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey
