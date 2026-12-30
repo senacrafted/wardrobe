@@ -219,7 +219,7 @@
   // ---------- wardrobe ----------
   function match(i) {
     if (S.filter === 'wash' ? !rest(i) : S.filter !== 'all' && Engine.shelf(i) !== S.filter) return false;
-    return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name, i.accent ? Engine.color(i.accent).name : ''].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
+    return !S.q || [title(i), i.rise ? i.rise + ' rise' : '', i.brand, i.size, i.notes, Engine.type(i.type).name, Engine.color(i.color).name, Engine.accs(i).map(function (a) { return Engine.color(a).name; }).join(' ')].join(' ').toLowerCase().indexOf(S.q.toLowerCase()) >= 0;
   }
   function grid() {
     var l = S.items.filter(match).sort(function (a, b) { return b.added - a.added; });
@@ -433,7 +433,7 @@
   }
   function pick() { if (S.draft && S.base) { paint(S.draft, Photo.colors(S.base.cv, S.base.cut, S.look, S.draft.type)); auto(); } }
   function own(k) { var d = S.draft, m = d.mine || ''; d.mine = (k === 'm' || m.indexOf('m') >= 0 ? 'm' : '') + (k === 'a' || m.indexOf('a') >= 0 ? 'a' : ''); }
-  function swatches(act, on) { return '<div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + (c.id === on ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="' + act + '" data-arg="' + c.id + '"></button>'; }).join('') + '</div>'; }
+  function swatches(act, on) { return '<div class="chips">' + Engine.COLORS.map(function (c) { return '<button type="button" class="sw' + ((Array.isArray(on) ? on.indexOf(c.id) >= 0 : c.id === on) ? ' on' : '') + '" style="background:' + c.hex + '" aria-label="' + c.name + '" data-act="' + act + '" data-arg="' + c.id + '"></button>'; }).join('') + '</div>'; }
   // ---------- color wheel ----------
   // Around the wheel is the hue, towards the middle it fades to grey or white. The slider goes from dark to light.
   function mixer(k) {
@@ -491,7 +491,10 @@
       return '<label>' + name + '</label><div class="hue" id="hue-' + k + '">' + (id || open ? '<i style="background:' + (id ? hex || Engine.color(id).hex : 'none') + '"></i>' : '') + '<span><b>' + (id ? Engine.color(id).name : 'None') + '</b>' + (auto ? '<small>From the photo</small>' : '') + '</span>' +
         (d.photo || k === 'a' ? btn('fold', open ? 'Done' : id ? 'Change' : 'Add one', 'link', fold) : '') + (k === 'a' && id ? btn('accent', 'Remove', 'link', '') : '') + (d.photo && S.base && (m.indexOf(k) >= 0 || k === 'm' && !hex) ? btn('repick', 'Use the photo', 'link', k) : '') + '</div>' + (open ? (k === 'a' ? '<div class="chips metal">' + chip('accent', 'gold', 'Gold', id === 'gold') + chip('accent', 'silver', 'Silver', id === 'silver') + '<small>For buckles, zippers and buttons</small></div>' : '') + mixer(k) + swatches(act, id) : '');
     }
-    return row('m', 'color', 'Main color', d.color, d.hex, 'main') + row('a', 'accent', 'Accent color, like laces or a logo', d.accent, d.ahex, 'acc');
+    var more = (d.more || []).filter(function (x) { return x && x !== d.color && x !== d.accent; }), open2 = S.fold.acc2;
+    return row('m', 'color', 'Main color', d.color, d.hex, 'main') + row('a', 'accent', 'Accent color, like laces or a logo', d.accent, d.ahex, 'acc') +
+      (d.accent || more.length ? '<label>More accents</label><div class="hue">' + (more.length ? more.map(function (x) { return '<i style="background:' + Engine.color(x).hex + '"></i>'; }).join('') + '<span><b>' + more.map(function (x) { return Engine.color(x).name; }).join(', ') + '</b></span>' : '<span><b>None</b></span>') +
+        btn('fold', open2 ? 'Done' : more.length ? 'Change' : 'Add one', 'link', 'acc2') + '</div>' + (open2 ? '<p class="soft">Tap up to two. Tap one again to remove it.</p><div class="chips metal">' + chip('accent2', 'gold', 'Gold', more.indexOf('gold') >= 0) + chip('accent2', 'silver', 'Silver', more.indexOf('silver') >= 0) + '</div>' + swatches('accent2', more) : '') : '');
   }
   // Everything the photo reader can tell about a piece.
   function label(d, type, r) { if (type !== d.type) shape(d, type); d.pattern = r.pattern; d.styles = Engine.suggestStyles(d, r.extra); d.sv = 2; d.lab = 1; }
@@ -737,7 +740,8 @@
     tab: function (a) { S.tab = a; S.more = null; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
     date: function (a) { S.date = a; S.result = null; S.wornPick = null; render(true); },
     'photo-edit': openPhoto, 'photo-done': function () { donePhoto(false); }, 'photo-cancel': function () { donePhoto(true); },
-    fold: function (a) { S.fold[a] = !S.fold[a]; if (a === 'main') S.fold.acc = false; if (a === 'acc') S.fold.main = false; render(true); },
+    fold: function (a) { S.fold[a] = !S.fold[a]; ['main', 'acc', 'acc2'].forEach(function (f) { if (f !== a) S.fold[f] = false; }); render(true); },
+    accent2: function (a) { var d = S.draft, m = (d.more || []).filter(function (x) { return x !== d.color && x !== d.accent; }), n = m.indexOf(a); if (n >= 0) m.splice(n, 1); else if (a !== d.color && a !== d.accent) { if (m.length >= 2) m.shift(); m.push(a); } d.more = m; render(true); },
     'more-styles': function () { S.moreStyles = !S.moreStyles; render(true); },
     style: function (a) { S.set.style = a; S.moreStyles = false; S.result = null; saveSet(); render(true); },
     pick: function (a) { S.pick = +a; var st = ((S.shown[S.date] || {}).sets || {})[S.set.style + '|' + (S.must || '')]; if (st) st.p = S.pick; render(true); },
