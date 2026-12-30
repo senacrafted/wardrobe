@@ -427,7 +427,7 @@ var Engine = (function () {
   // ---------- shape and balance ----------
   // Volume in one half, something closer to the body in the other. Shoes in proportion to the leg. Nothing long under something short.
   var LOOSE = words('baggyjeans barreljeans boyfriendjeans momjeans widejeans widepants linentrousers cargo joggers maxiskirt'),
-    NEAT = words('cami tank croptop bodysuit corset bandeau halter fineknit turtleneck sheertop sporttop offshoulder longsleeve'), BULKY = words('jumper hoodie sweatshirt'),
+    NEAT = words('cami tank croptop bodysuit corset bandeau halter fineknit turtleneck sheertop sporttop offshoulder longsleeve'), BULKY = words('jumper hoodie sweatshirt'), COVERS = words('jumper hoodie sweatshirt ziphoodie fleece cardigan knitvest trackjacket'),
     SLIM = words('skinnyjeans leggings bikeshorts'), TINY = words('croptop bandeau corset bralette sportsbra halter cami'),
     DAINTY = words('heels kittenheels heeledsandals flats'), CHUNKY = words('platforms combatboots snowboots hikingboots'), SPORTY = words('hightops runners slides platforms'),
     SMARTLEG = words('trousers widepants linentrousers dressshorts pencilskirt midiskirt'), UNDER = words('tee tank cami croptop bodysuit bandeau halter bralette longsleeve fineknit turtleneck sporttop'), SHORT = words('bomber denimjacket leatherjacket suedejacket trackjacket puffer windbreaker puffervest');
@@ -443,7 +443,8 @@ var Engine = (function () {
     }
     if (b && l && has(BULKY, l.type) && has(LOOSE, b.type)) s -= 0.7;
     if (l && t) {
-      if (has(BULKY, l.type) && /sheertop|corset|bandeau|halter|offshoulder|croptop/.test(t.type)) s -= 2; // hidden, so why wear it
+      if (has(COVERS, l.type) && /sheertop|corset|bandeau|halter|offshoulder/.test(t.type)) s -= 10; // a top that is there to be seen is never hidden under a knit
+      else if (has(BULKY, l.type) && t.type === 'croptop') s -= 2;
       if (l.type === 'blazer' && has(NEAT, t.type)) s += 0.6;
       if (/vest|waistcoat/.test(l.type)) s += /shirt|longsleeve|turtleneck|tee|blouse/.test(t.type) ? 0.8 : -1;
       if (/overshirt|denimjacket/.test(l.type) && opens(t)) s -= 1.5;
@@ -483,7 +484,7 @@ var Engine = (function () {
   var FRIENDS = pairs('blue lightblue, lightblue pink, lightblue burgundy, lightblue lilac, lightblue olive, lightblue yellow, lightblue teal, green pink, green sage, green olive, sage pink, sage lilac, sage burgundy, sage olive, olive burgundy, olive orange, olive pink, olive yellow, pink red, pink burgundy, pink hotpink, pink lilac, pink purple, pink teal, red burgundy, lilac purple, orange yellow, orange burgundy');
   // Neutrals that do not go with everything. CLASH is ruled out like two clashing colors, WEAK only loses to a better match.
   var CLASH = pairs('black navy, black brown, black teal, brown purple, brown hotpink, brown black, navy purple, navy teal, denim teal, denim blue, camel hotpink, camel purple, grey brown'),
-    WEAK = pairs('black camel, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, beige yellow, grey camel, grey olive, grey navy, midgrey olive, midgrey camel, brown burgundy');
+    WEAK = pairs('black purple, grey purple, midgrey purple, black camel, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, beige yellow, grey camel, grey olive, grey navy, midgrey olive, midgrey camel, brown burgundy');
   function pairs(s) { var m = {}; s.split(', ').forEach(function (p) { p = p.split(' '); m[p[0] + ' ' + p[1]] = m[p[1] + ' ' + p[0]] = 1; }); return m; }
   // 2: clash, 1: not the best match, 0: fine
   // tone: how light the darkest piece of a color is, 0 to 1. Black goes with blue as long as the blue is clearly blue, so not with near-black navy.
@@ -588,6 +589,8 @@ var Engine = (function () {
     // A look for an occasion is made from pieces that belong to it. Others only step in when the weather or an empty shelf asks for it.
     function fits(p) { return must && p.id === must.id || !(p.raw.styles && p.raw.styles.length) || has(p.raw.styles, style.id); }
     ['layer', 'extra'].forEach(function (k) { if (by[k].some(fits)) by[k] = by[k].filter(fits); });
+    // No layer belongs to the occasion: a dressed-up look then goes without one and the coat does the warming. Elsewhere one may step in, as a last choice.
+    if (!by.layer.some(fits)) { if (style.dressy >= 2.5) by.layer = by.layer.filter(function (p) { return must && p.id === must.id; }); else by.layer.forEach(function (p) { p._s -= 4; }); }
     if (!ctx.rain && !ctx.snow && by.coat.some(function (p) { return fits(p) && (ctx.feels >= 9 || p.warmth >= 4); })) by.coat = by.coat.filter(fits);
     // The same button-ups once more, worn open as a layer.
     var open = by.top.filter(function (p) { return opens(p) && (fits(p) || !by.top.some(function (q) { return opens(q) && fits(q); })); }).map(function (p) { var q = {}, k; for (k in p) q[k] = p[k]; q.cat = 'layer'; return q; }), both = must && opens(must), tops = by.top;
