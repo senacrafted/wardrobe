@@ -66,7 +66,7 @@ var Backup = (function () {
     if (!t || !id(r.id)) return null;
     return {
       id: id(r.id), name: str(r.name, 80), brand: str(r.brand, 60), size: str(r.size, 30), notes: str(r.notes, 300), cat: t.cat, type: t.id,
-      color: Engine.color(r.color).id, hex: hex(r.hex), accent: Engine.COLORS.some(function (c) { return c.id === r.accent; }) ? r.accent : '', ahex: hex(r.ahex), mine: /^m?a?$/.test(r.mine || '') ? r.mine || '' : '', pattern: Engine.PATTERNS.some(function (p) { return p.id === r.pattern; }) ? r.pattern : 'solid',
+      color: Engine.color(r.color).id, hex: hex(r.hex), accent: Engine.COLORS.some(function (c) { return c.id === r.accent; }) ? r.accent : '', ahex: hex(r.ahex), more: (Array.isArray(r.more) ? r.more : []).filter(function (m, n, l) { return Engine.COLORS.some(function (c) { return c.id === m; }) && l.indexOf(m) === n; }).slice(0, 2), mine: /^m?a?$/.test(r.mine || '') ? r.mine || '' : '', pattern: Engine.PATTERNS.some(function (p) { return p.id === r.pattern; }) ? r.pattern : 'solid',
       warmth: Math.round(num(r.warmth, 1, 5, t.warmth)), dressy: Math.round(num(r.dressy, 1, 3, t.dressy)), rain: !!r.rain, wash: false, fav: !!r.fav, sample: !!r.sample,
       rise: t.cat === 'bottom' && /^(low|mid|high)$/.test(r.rise) ? r.rise : '', sv: r.sv === 2 ? 2 : 0, lab: r.lab ? 1 : 0, styles: Array.isArray(r.styles) ? r.styles.filter(function (s) { return known.indexOf(s) >= 0; }) : [],
       photo: img(r.photo), ratio: num(r.ratio, 0.05, 20, 1), cut: !!r.cut, on: r.on ? { x: num(r.on.x, -50, 150, 50), y: num(r.on.y, -50, 150, 20), h: num(r.on.h, 2, 150, 30) } : null,

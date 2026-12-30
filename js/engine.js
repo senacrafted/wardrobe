@@ -353,10 +353,12 @@ var Engine = (function () {
   }
 
   // Colors that one piece picks up from another: red laces with a red logo, or with a red tee.
+  // Every accent of a piece: the first one (read from the photo or picked) and up to two more the owner added.
+  function accs(p) { var l = p.accent ? [p.accent] : []; (p.more || []).forEach(function (m) { if (m && m !== p.color && l.indexOf(m) < 0 && l.length < 3) l.push(m); }); return l; }
   function echoes(items) {
     var out = [], i, j, a, b;
     function add(id, x, y) { if (id && (!color(id).neutral || id === 'gold' || id === 'silver') && !out.some(function (e) { return e.id === id; })) out.push({ id: id, a: x, b: y }); }
-    for (i = 0; i < items.length; i++) for (j = i + 1; j < items.length; j++) { a = items[i]; b = items[j]; if (a.accent && (a.accent === b.accent || a.accent === b.color)) add(a.accent, a, b); if (b.accent && b.accent === a.color) add(b.accent, b, a); }
+    for (i = 0; i < items.length; i++) for (j = i + 1; j < items.length; j++) { a = items[i]; b = items[j]; accs(a).forEach(function (x) { if (x === b.color || accs(b).indexOf(x) >= 0) add(x, a, b); }); accs(b).forEach(function (x) { if (x === a.color) add(x, b, a); }); }
     return out;
   }
 
@@ -531,12 +533,12 @@ var Engine = (function () {
     if (count > 1 && !accents.length && (all.every(function (k) { return /^(white|cream|beige|camel|brown)$/.test(k); }) || all.every(function (k) { return /^(white|lightgrey|midgrey|grey|black)$/.test(k); }))) s += 0.5;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
     s += Math.min(2, echoes(items).length) * 1.3;
-    function metal(m) { return items.some(function (p) { return p.color === m || p.accent === m; }); }
+    function metal(m) { return items.some(function (p) { return p.color === m || accs(p).indexOf(m) >= 0; }); }
     if (metal('gold') && metal('silver')) s -= 0.6; // a gold buckle with silver hoops looks unplanned
     // An accent that nothing else picks up is fine with neutrals, but not next to a clashing color.
     items.forEach(function (p) {
-      var a = p.accent && color(p.accent); if (!a || a.neutral || ids[a.id]) return;
-      if (accents.some(function (x) { d = Math.abs(x.hue - a.hue); if (d > 180) d = 360 - d; return d > 40 && d < 150 && x.id !== color(p.color).id; })) s -= 0.5;
+      accs(p).forEach(function (x) { var a = color(x); if (a.neutral || ids[a.id]) return;
+      if (accents.some(function (x) { d = Math.abs(x.hue - a.hue); if (d > 180) d = 360 - d; return d > 40 && d < 150 && x.id !== color(p.color).id; })) s -= 0.5; });
     });
     return { score: s, accents: accents, patterned: patterned, count: count, ids: ids, bad: bad };
   }
@@ -585,7 +587,7 @@ var Engine = (function () {
 
   function piece(raw) {
     var t = typeById[raw.type] || {};
-    return { id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, pattern: raw.pattern, sheer: raw.sheer, warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw };
+    return { id: raw.id, cat: raw.cat, type: raw.type, color: raw.color, hex: raw.hex, accent: raw.accent, more: raw.more, pattern: raw.pattern, sheer: raw.sheer, warmth: raw.warmth || t.warmth || 2, dressy: raw.dressy || t.dressy || 2, rain: !!raw.rain, raw: raw };
   }
   // Returns { outfits: [{ items, score, reasons }], missing: [text] }
   function suggest(items, ctx, styleId, opts) {
@@ -797,7 +799,7 @@ var Engine = (function () {
   }
 
   return {
-    COLORS: COLORS, CATS: CATS, SHELVES: SHELVES, shelf: shelf, opens: opens, base: base, sheer: sheer, slots: slots, explain: explain, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
+    COLORS: COLORS, CATS: CATS, SHELVES: SHELVES, shelf: shelf, opens: opens, base: base, sheer: sheer, accs: accs, slots: slots, explain: explain, TYPES: TYPES, PATTERNS: PATTERNS, RISES: RISES, STYLES: STYLES, AUTO: AUTO, upgrade: upgrade,
     color: color, type: function (id) { return typeById[id]; }, style: function (id) { return styleById[id]; },
     readColors: readColors, family: family, echoes: echoes, clash: clash, shapeScore: shapeScore, misfit: misfit, MISFIT: MISFIT,
     styleScore: styleScore, suggestStyles: suggestStyles, warmthTarget: warmthTarget, colorScore: colorScore, suggest: suggest, mixKey: mixKey
