@@ -52,6 +52,21 @@ var Track = (function () {
     Object.keys(shown).forEach(function (d) { if (d < k && !noted[d]) hold(shown[d].i, d); });
     return out;
   }
+  // For day n of a trip: how much each piece is held back or brought along, going by the other days. A top gets one day and only comes
+  // back after a break when it has to. Bottoms, layers and shoes come along for a few days, but not two days running.
+  function trip(days, n, cat) {
+    var out = {}, uses = {}, near = {};
+    days.forEach(function (d, i) { if (i !== n) d.items.forEach(function (id) { uses[id] = (uses[id] || 0) + 1; near[id] = Math.min(near[id] || 99, Math.abs(i - n)); }); });
+    Object.keys(uses).forEach(function (id) {
+      var c = cat[id], u = uses[id], g = near[id];
+      out[id] = c === 'top' || c === 'dress' ? -(g <= 4 ? 26 : 12) * u
+        : c === 'bottom' ? (g === 1 ? -9 : 0) + (u < 3 ? 1 : -4 * (u - 2))
+        : c === 'layer' ? (g === 1 ? -6 : 0) + (u < 3 ? 0.5 : -3 * (u - 2))
+        : c === 'shoes' ? (g === 1 ? -1.5 : 0) + (u < 5 ? 1.2 : -2 * (u - 4))
+        : c === 'coat' ? 4 : c === 'bag' ? (u < 5 ? 0.8 : -1.5) : -1.5 * u;
+    });
+    return out;
+  }
   // Every day has its own starting point, the same one each time the app opens. n counts the taps on New ideas.
   function seed(k, n) { var x = Math.round(date(k) / 864e5) * 1000 + (n || 0); x = Math.imul(x ^ (x >>> 15), 2246822519); x = Math.imul(x ^ (x >>> 13), 3266489917); return ((x ^ (x >>> 16)) >>> 0) % 2147483646 + 1; }
 
@@ -79,5 +94,5 @@ var Track = (function () {
       brands: Object.keys(brands).map(function (b) { return { id: b, n: brands[b] }; }).sort(function (a, b) { return b.n - a.n; })
     };
   }
-  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, worn: worn, rest: rest, seed: seed, stats: stats };
+  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, worn: worn, rest: rest, trip: trip, seed: seed, stats: stats };
 })();

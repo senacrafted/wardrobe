@@ -86,12 +86,32 @@
   // ---------- today ----------
   function make(c) {
     if (S.must && !byId(S.must)) S.must = null;
-    S.result = Engine.suggest(S.items, c, S.set.style, { seed: Track.seed(S.date, (S.shown[S.date] || {}).n), bonus: Track.rest(S.items, S.days, S.shown, S.date), mustId: S.must, avoid: S.set.nope }); S.pick = 0;
+    // The looks of a day stay as they are, also when the app is opened again or the forecast moves a little. New ideas, Not for me,
+    // another style, a piece that went to the wash or a real change in the weather bring new ones.
+    var sh = S.shown[S.date], key = S.set.style + '|' + (S.must || ''), st = sh && sh.sets && sh.sets[key], on = {};
+    dayEntries(S.date).forEach(function (d) { d.items.forEach(function (id) { on[id] = 1; }); });
+    if (st && st.n === (sh.n || 0) && Math.abs(st.f - c.feels) < 7 && st.l.length && st.l.every(function (l) { return l.i.every(function (id) { var i = byId(id); return i && (!i.wash || on[id]); }) && S.set.nope.indexOf(Engine.mixKey(l.i.map(byId))) < 0; })) {
+      S.result = { outfits: st.l.map(function (l) { var items = l.i.map(byId); return { items: items, style: l.s || undefined, reasons: Engine.explain(items, c, l.s || S.set.style) }; }), missing: st.m || [] };
+      S.pick = Math.min(st.p || 0, st.l.length - 1); return;
+    }
+    S.result = Engine.suggest(S.items, c, S.set.style, { seed: Track.seed(S.date, (S.shown[S.date] || {}).n), bonus: Track.rest(S.items, S.days, S.shown, S.date), mustId: S.must, avoid: S.set.nope, pairs: taste() }); S.pick = 0;
+    if (S.date < today0() || !S.result.outfits.length) return;
+    sh = S.shown[S.date] || (S.shown[S.date] = { i: [], n: 0 }); if (!sh.sets || Object.keys(sh.sets).length > 7) sh.sets = {};
+    sh.sets[key] = { n: sh.n || 0, f: c.feels, p: 0, m: S.result.missing, l: S.result.outfits.map(function (o) { return { i: o.items.map(function (i) { return i.id; }), s: o.style || '' }; }) };
+    Store.write([['put', 'shown', S.shown]], null, true);
+  }
+  // What the owner has shown to like: pairs from saved and worn looks count for a look, pairs from turned-down looks against it.
+  function taste() {
+    var m = {};
+    function add(ids, v) { var i, j, k; ids = ids.filter(byId).sort(); for (i = 0; i < ids.length; i++) for (j = i + 1; j < ids.length; j++) { k = ids[i] + '|' + ids[j]; m[k] = Math.max(-6, Math.min(2, (m[k] || 0) + v)); } }
+    S.looks.forEach(function (l) { add(l.items, 1.2); }); S.days.forEach(function (d) { if (d.done) add(d.items, 0.6); }); S.set.nope.forEach(function (k) { add(k.split(','), -2); });
+    return m;
   }
   function tiles(items) {
-    var over = Engine.slots(items).layer; if (over && !Engine.opens(over)) over = null;
+    var at = Engine.slots(items), over = at.layer, below = at.under; if (over && !Engine.opens(over)) over = null;
     return '<ol class="key">' + items.map(function (i, n) {
-      return '<li><button type="button" data-act="edit" data-arg="' + esc(i.id) + '"><b>' + (n + 1) + '.</b><span><i>' + esc(title(i)) + '</i>' + (i.wash || i.brand || i.size || i === over ? ' <small>' + [i.wash || i.brand || i.size ? under(i) : '', i === over ? 'worn open' : ''].filter(Boolean).join(', ') + '</small>' : '') + '</span></button></li>';
+      var how = i === over ? 'worn open' : i === below ? 'underneath' : '';
+      return '<li><button type="button" data-act="edit" data-arg="' + esc(i.id) + '"><b>' + (n + 1) + '.</b><span><i>' + esc(title(i)) + '</i>' + (i.wash || i.brand || i.size || how ? ' <small>' + [i.wash || i.brand || i.size ? under(i) : '', how].filter(Boolean).join(', ') + '</small>' : '') + '</span></button></li>';
     }).join('') + '</ol>';
   }
   // The outfit laid out side by side on paper. Positions are percentages: left, top, width, height. Nothing overlaps.
@@ -111,7 +131,9 @@
     if (tall) pos = tallPos(by);
     var side = tall ? [] : ['extra', 'bag', 'shoes'].filter(function (k) { return by[k]; }), rows = side.length === 1 ? [[48, 44]] : side.length === 2 ? [[8, 38], [54, 40]] : null;
     if (rows) side.forEach(function (k, n) { pos[k] = [pos[k][0], rows[n][0], pos[k][2] + 1, rows[n][1]]; });
-    return '<span class="flat">' + ['coat', 'layer', 'bottom', 'dress', 'top', 'shoes', 'bag', 'extra'].map(function (k) {
+    // The piece worn underneath lies just below the top, smaller.
+    if (by.under && pos.top) { var q0 = pos.top; pos.top = [q0[0], q0[1], q0[2], q0[3] * 0.62]; pos.under = [q0[0] + q0[2] * 0.2, q0[1] + q0[3] * 0.66, q0[2] * 0.6, q0[3] * 0.34]; }
+    return '<span class="flat">' + ['coat', 'layer', 'bottom', 'dress', 'top', 'under', 'shoes', 'bag', 'extra'].map(function (k) {
       var q = pos[k]; return by[k] ? '<span style="left:' + q[0] + '%;top:' + q[1] + '%;width:' + q[2] + '%;height:' + q[3] + '%">' + (numbers ? '<em>' + by[k].n + '.</em>' : '') + pic(by[k].i, numbers) + '</span>' : '';
     }).join('') + '</span>';
   }
@@ -129,7 +151,7 @@
   function note(items, more) {
     var old = S.shown[S.date] || { i: [], n: 0 }, ids = items ? items.map(function (i) { return i.id; }) : old.i, n = old.n + (more ? 1 : 0), first = Track.add(today0(), -10), k;
     if (S.date < today0() || n === old.n && ids.join() === old.i.join()) return;
-    S.shown[S.date] = { i: ids, n: n }; for (k in S.shown) if (k < first) delete S.shown[k];
+    old = S.shown[S.date] || {}; old.i = ids; old.n = n; S.shown[S.date] = old; for (k in S.shown) if (k < first) delete S.shown[k];
     Store.write([['put', 'shown', S.shown]], null, true);
   }
   function today() {
@@ -139,6 +161,12 @@
     h += '</div>' + (c ? '' : weatherBox());
     plan = dayEntries(S.date).filter(function (d) { return !d.done; })[0];
     if (plan && live(plan).length) h += '<section class="panel plan"><div class="thumb">' + flat(live(plan)) + '</div><div><h2>Planned for ' + dayName(S.date) + '</h2><p>' + live(plan).map(function (x) { return esc(title(x)); }).join(', ') + '</p><div class="row">' + (S.date <= t ? btn('did', 'I wore this', 'btn', plan.id) : '') + btn('undo', 'Remove', 'btn ghost', plan.id) + '</div></div></section>';
+    var did = dayEntries(S.date).filter(function (d) { return d.done && live(d).length; }), w0;
+    if (did.length && S.more !== S.date && !S.must) {
+      w0 = did[S.wornPick == null ? did.length - 1 : Math.min(S.wornPick, did.length - 1)]; o = live(w0);
+      return h + '<section class="look front">' + stage(o, true) + '<div class="info"><div class="row"><div class="seg">' + did.map(function (x, n) { return chip('worn-pick', n, did.length > 1 ? 'Worn ' + (n + 1) : S.date === t ? 'Wearing today' : 'Worn', x === w0); }).join('') + '</div><div class="alt">' + btn('more', 'Other ideas', 'link') + '</div></div>' +
+        '<div class="row acts">' + btn('save-worn', 'Save look', 'btn ghost', w0.id) + btn('swap-worn', 'Swap pieces', 'btn ghost', w0.id) + btn('undo', 'Remove', 'btn ghost', w0.id) + '</div>' + tiles(o) + (c ? '<p class="why">' + Engine.explain(o, c, S.set.style).text.map(esc).join(' ') + '</p>' : '') + '</div></section>';
+    }
     if (!S.items.length) return h + '<section class="empty"><h2>Start with your clothes</h2><p>Add a top, a bottom and a pair of shoes, and the first outfit appears here.</p>' + btn('add', 'Add a piece') + '</section>';
     h += '<div class="chips tabs' + (S.moreStyles ? ' all' : '') + '" data-tabs="styles">' + [Engine.AUTO].concat(Engine.STYLES).filter(function (s, i) { return S.moreStyles || i < 6 || s.id === S.set.style; }).map(function (s) { return chip('style', s.id, s.name, s.id === S.set.style); }).join('') + btn('more-styles', S.moreStyles ? 'Fewer styles' : 'All ' + Engine.STYLES.length + ' styles', 'link') + '</div>';
     if (!c) return h;
@@ -154,17 +182,20 @@
   }
 
   // ---------- dressing room ----------
-  function worn() { return ['coat', 'layer', 'top', 'dress', 'bottom', 'shoes', 'bag', 'extra'].map(function (k) { return S.room[k] && byId(S.room[k]); }).filter(Boolean); }
+  function worn() { return ['coat', 'layer', 'top', 'under', 'dress', 'bottom', 'shoes', 'bag', 'extra'].map(function (k) { return S.room[k] && byId(S.room[k]); }).filter(Boolean); }
   function fill(items) { var o = Engine.slots(items), k; S.room = {}; for (k in o) S.room[k] = o[k].id; }
   function wearing(i) { return Object.keys(S.room).filter(function (k) { return S.room[k] === i.id; })[0]; }
   // Puts a piece on or takes it off. A button-up goes open over the top that is there, or slips under nothing and is the top itself.
+  // A tank or cami goes underneath a top that is there, and stays underneath when a top is put on over it.
   function tryOn(i) {
     var r = S.room, at = wearing(i), t = r.top && byId(r.top), l;
-    if (at) delete r[at];
-    else if (Engine.opens(i)) r[t && !Engine.opens(t) || r.dress ? 'layer' : 'top'] = i.id;
+    if (at) { delete r[at]; if (at === 'top' && r.under) { r.top = r.under; delete r.under; } }
+    else if (Engine.opens(i) && !(t && Engine.base(t) && r.layer)) r[t && !Engine.opens(t) || r.dress ? 'layer' : 'top'] = i.id;
+    else if (i.cat === 'top' && Engine.base(i) && t && !Engine.base(t) && !(Engine.opens(t) && !r.layer)) r.under = i.id;
     else {
       if (/top|dress/.test(i.cat) && t && Engine.opens(t) && !r.layer) { r.layer = t.id; delete r.top; }
-      r[i.cat] = i.id; if (i.cat === 'dress') { delete r.top; delete r.bottom; } else if (/top|bottom/.test(i.cat)) delete r.dress;
+      else if (i.cat === 'top' && t && Engine.base(t) && !Engine.base(i)) r.under = t.id;
+      r[i.cat] = i.id; if (i.cat === 'dress') { delete r.top; delete r.bottom; delete r.under; } else if (/top|bottom/.test(i.cat)) delete r.dress;
     }
     l = r.layer && byId(r.layer); if (l && Engine.opens(l) && !r.top && !r.dress) { r.top = l.id; delete r.layer; }
   }
@@ -272,8 +303,8 @@
       var e = dayEntries(k), tr = tripDay(k), items = e.length ? live(e[0]) : tr ? live(tr.day) : [];
       h += '<button type="button" class="cell' + (k === sel ? ' sel' : '') + (k === t0 ? ' now' : '') + '" data-act="cal-day" data-arg="' + k + '" aria-label="' + dayName(k, true) + (items.length ? ', has an outfit' : '') + '"><i>' + (+k.slice(8)) + '</i>' + (items.length ? '<span class="mini' + (e.length && e[0].done ? '' : ' planned') + '">' + flat(items) + '</span>' : '') + (tr ? '<em>' + esc(tr.trip.name) + '</em>' : '') + '</button>';
     });
-    h += '</div><p class="soft">Faded outfits are planned. Solid ones were worn.</p><section class="panel"><h2>' + dayName(sel, true) + '</h2>';
-    list.forEach(function (d) { h += tiles(live(d)) + '<div class="row">' + (d.done ? '<strong>Worn</strong>' : '<strong>Planned</strong>' + (sel <= t0 ? btn('did', 'I wore this', 'btn', d.id) : '')) + btn('undo', 'Remove', 'btn ghost', d.id) + '</div>'; });
+    h += '</div><p class="soft">Faded outfits are planned. Solid ones were worn. Tap a day to see its outfit.</p><section class="panel" id="day"><h2>' + dayName(sel, true) + '</h2>';
+    list.forEach(function (d) { var it = live(d); h += '<section class="look">' + stage(it) + '<div class="info"><div class="row">' + (d.done ? '<strong>Worn</strong>' : '<strong>Planned</strong>' + (sel <= t0 ? btn('did', 'I wore this', 'btn', d.id) : '')) + '</div>' + tiles(it) + '<div class="row">' + btn('swap-worn', 'Swap pieces', 'btn ghost', d.id) + btn('save-worn', 'Save look', 'btn ghost', d.id) + btn('undo', 'Remove', 'btn ghost', d.id) + '</div></div></section>'; });
     if (td) h += '<p>Trip: <strong>' + esc(td.trip.name) + '</strong> ' + btn('trip-open', 'Open trip', 'link', td.trip.id) + '</p>';
     if (!list.length && !td) h += '<p class="soft">Nothing here yet.</p>';
     h += '<div class="row">' + (sel >= t0 ? btn('ideas', 'Get outfit ideas', 'btn', sel) : '') + btn('dress-day', 'Pick pieces myself', 'btn ghost', sel) + '</div>';
@@ -297,14 +328,14 @@
       var on = !!t.packed[i.id]; return '<button type="button" class="tile pack' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pack" data-arg="' + esc(i.id) + '"><span class="ph">' + pic(i) + '</span><b>' + (on ? '✓ ' : '') + esc(title(i)) + '</b><small>' + (i.wash ? 'Wash before packing' : on ? 'Packed' : 'To pack') + '</small></button>';
     }).join('') + '</div></section>';
     t.days.forEach(function (d, n) { h += '<section class="panel plan"><div class="thumb">' + flat(live(d)) + '</div><div><h2>Day ' + (n + 1) + ', ' + dayName(d.date) + '</h2><p class="soft">' + esc(d.wx) + '</p><p>' + (live(d).map(function (i) { return esc(title(i)); }).join(', ') || 'Not enough clothes for an outfit.') + '</p><div class="row">' + btn('trip-again', 'Another idea', 'btn ghost', n) + (d.date <= today0() && live(d).length ? btn('trip-wore', 'I wore this', 'btn', n) : '') + '</div></div></section>'; });
-    return h + '<p>' + btn('trip-del', 'Delete trip', 'link danger', t.id) + '</p>';
+    return h + '<p>' + btn('trip-redo', 'Plan all days again', 'link') + ' ' + btn('trip-del', 'Delete trip', 'link danger', t.id) + '</p>';
   }
   function wxText(c) { return c ? (c.history ? 'Last year: ' : '') + c.words + ', ' + deg(c.lo) + ' to ' + deg(c.hi) : 'No weather, planned for mild'; }
-  // Rewears bottoms, shoes, coats and bags so the suitcase stays small, and brings a fresh top each day.
+  // Rewears bottoms, shoes, coats and bags so the suitcase stays small, but not two days running, and brings a fresh top each day. No two days are the same outfit.
   function tripPick(t, n, seed) {
-    var bonus = {}, d = t.days[n], w = d.w || { feels: 16, lo: 13, hi: 19 };
-    t.days.forEach(function (o, i) { if (i !== n) live(o).forEach(function (x) { bonus[x.id] = /top|dress/.test(x.cat) ? (bonus[x.id] || 0) - 3 : 1.5; }); });
-    var r = Engine.suggest(S.items, w, t.style, { seed: seed, bonus: bonus, ignoreWash: true, avoid: S.set.nope, count: 1 }).outfits[0];
+    var d = t.days[n], w = d.w || { feels: 16, lo: 13, hi: 19 }, cat = {}, same = [];
+    S.items.forEach(function (i) { cat[i.id] = i.cat; }); t.days.forEach(function (o, i) { if (i !== n && live(o).length) same.push(Engine.mixKey(live(o))); });
+    var r = Engine.suggest(S.items, w, t.style, { seed: seed, bonus: Track.trip(t.days.map(function (o) { return { items: live(o).map(function (x) { return x.id; }) }; }), n, cat), ignoreWash: true, avoid: S.set.nope.concat(same), count: 1, pairs: taste() }).outfits[0];
     d.items = r ? r.items.map(function (i) { return i.id; }) : [];
   }
   function tripMake() {
@@ -688,7 +719,8 @@
       render(true); toast(msg);
     });
   }
-  function wear(items) { logDay(items, S.date, S.date <= today0()); }
+  function wear(items) { S.more = null; S.wornPick = null; logDay(items, S.date, S.date <= today0()); }
+  function entry(id) { return S.days.filter(function (d) { return d.id === id; })[0]; }
   function keep(items, style) {
     var l = { id: 'l' + Date.now().toString(36), style: style || S.set.style, items: items.map(function (i) { return i.id; }), at: Date.now() }, key = l.items.slice().sort().join();
     if (S.looks.some(function (x) { return x.items.slice().sort().join() === key; })) return toast('This look is already saved.');
@@ -699,13 +731,15 @@
   function saveTrip(t) { Store.write([['put', 'trip:' + t.id, t]], function (e) { if (e) saveFail(e); render(true); }); }
   function mark() { S.set.lastBackup = Date.now(); saveSet(); }
   var A = {
-    tab: function (a) { S.tab = a; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
-    date: function (a) { S.date = a; S.result = null; render(true); },
+    tab: function (a) { S.tab = a; S.more = null; S.places = null; if (a !== 'settings') S.pics = null; S.lookId = null; S.trip = null; S.tripId = null; if (a === 'today') { if (S.date < today0()) S.date = today0(); refreshWeather(); } render(); },
+    date: function (a) { S.date = a; S.result = null; S.wornPick = null; render(true); },
     'photo-edit': openPhoto, 'photo-done': function () { donePhoto(false); }, 'photo-cancel': function () { donePhoto(true); },
     fold: function (a) { S.fold[a] = !S.fold[a]; if (a === 'main') S.fold.acc = false; if (a === 'acc') S.fold.main = false; render(true); },
     'more-styles': function () { S.moreStyles = !S.moreStyles; render(true); },
     style: function (a) { S.set.style = a; S.moreStyles = false; S.result = null; saveSet(); render(true); },
-    pick: function (a) { S.pick = +a; render(true); },
+    pick: function (a) { S.pick = +a; var st = ((S.shown[S.date] || {}).sets || {})[S.set.style + '|' + (S.must || '')]; if (st) st.p = S.pick; render(true); },
+    more: function () { S.more = S.date; render(); }, 'worn-pick': function (a) { S.wornPick = +a; render(true); },
+    'save-worn': function (a) { var d = entry(a); if (d) keep(live(d)); }, 'swap-worn': function (a) { var d = entry(a); if (!d) return; S.date = d.date; fill(live(d)); S.tab = 'room'; render(); },
     shuffle: function () { note(null, true); S.result = null; render(true); },
     unmust: function () { S.must = null; S.result = null; render(true); },
     wear: function () { wear(S.result.outfits[S.pick].items); },
@@ -719,7 +753,7 @@
       Store.write(l.map(function (i) { return ['put', 'item:' + i.id, i]; }), function (e) { if (e) return saveFail(e); l.forEach(function (u) { S.items = S.items.map(function (i) { return i.id === u.id ? u : i; }); }); S.result = null; S.filter = 'all'; render(); toast('Fresh and ready to wear.'); });
     },
     month: function (a) { var d = new Date(+S.month.slice(0, 4), +S.month.slice(5) - 1 + +a, 1); S.month = Track.key(d).slice(0, 7); S.calDay = S.month === today0().slice(0, 7) ? today0() : S.month + '-01'; render(true); },
-    'cal-day': function (a) { S.calDay = a; render(true); },
+    'cal-day': function (a) { S.calDay = a; render(true); var n = document.getElementById('day'); if (n && dayEntries(a).length) window.scrollTo(0, Math.max(0, n.getBoundingClientRect().top + window.pageYOffset - 64)); },
     'cal-look': function (a) { logDay(lookItems(a), S.calDay, S.calDay <= today0()); },
     ideas: function (a) { S.date = a; S.result = null; S.tab = 'today'; refreshWeather(); render(); },
     'dress-day': function (a) { S.date = a; S.tab = 'room'; render(); },
@@ -727,6 +761,7 @@
     'trip-city': function () { var t = S.trip; if (!t.q.trim()) return; Weather.search(t.q.trim(), function (e, l) { if (e) return toast(e.message); if (S.trip === t) { t.found = l; render(true); } }); },
     'trip-place': function (a) { S.trip.place = S.trip.found[+a]; S.trip.found = null; render(true); }, 'trip-style': function (a) { S.trip.style = a; render(true); }, 'trip-make': tripMake,
     'trip-open': function (a) { S.tripId = a; S.tab = 'calendar'; render(); }, 'trip-close': function () { S.tripId = null; render(); },
+    'trip-redo': function () { var t = tripBy(S.tripId), s = Date.now() % 1e6; t.days.forEach(function (d) { d.items = []; }); t.days.forEach(function (d, n) { tripPick(t, n, s + n * 37); }); saveTrip(t); toast('New outfits for every day.'); },
     'trip-again': function (a) { var t = tripBy(S.tripId); tripPick(t, +a, Date.now() % 1e6); saveTrip(t); }, 'trip-wore': function (a) { var d = tripBy(S.tripId).days[+a]; logDay(live(d), d.date, true); },
     pack: function (a) { var t = tripBy(S.tripId); if (t.packed[a]) delete t.packed[a]; else t.packed[a] = true; saveTrip(t); },
     'trip-del': function (a) { if (window.confirm('Delete this trip and its packing list?')) Store.write([['del', 'trip:' + a]], function (e) { if (e) return saveFail(e); S.trips = S.trips.filter(function (t) { return t.id !== a; }); S.tripId = null; render(); }); },

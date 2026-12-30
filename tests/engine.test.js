@@ -160,6 +160,28 @@ ok(w1.sunny && w1.windy && !w1.rain && !w1.wet, 'sunny and windy'); ok(!w2.sunny
 delete w3.hourly.is_day; delete w3.current.is_day; ok(Weather.day(w3, '2026-06-01').words === 'Sunny', 'a forecast saved by the older version still reads');
 [['rain', {}], ['snow', {}], ['sun', {}], ['cloud', {}]].forEach(function (q) { ok(Backup.clean('set', { manual: { t: 5, rain: q[0] === 'rain', sky: q[0] } }).manual.sky === q[0], 'sky set by hand syncs'); });
 ok(Backup.clean('set', { manual: { t: 5, rain: true } }).manual.sky === 'rain', 'older hand-set rain is kept');
+// A tank or cami underneath.
+var tk = pc('tk', 'tank', 'white'), te = pc('te', 'tee', 'black'), fl = pc('fl', 'flannel', 'red'), cd = pc('cd', 'cardigan', 'cream'), sr = pc('sr', 'shirt', 'white'), cm = pc('cm', 'cami', 'black'), sl;
+sl = Engine.slots([te, tk]); ok(sl.top === te && sl.under === tk, 'tank under a tee'); sl = Engine.slots([tk, fl]); ok(sl.top === tk && sl.layer === fl && !sl.under, 'flannel still open over a tank');
+sl = Engine.slots([cd, sr, tk]); ok(sl.layer === cd && sl.top === sr && sl.under === tk, 'tank under a buttoned shirt and a cardigan'); sl = Engine.slots([fl, te, tk]); ok(sl.layer === fl && sl.top === te && sl.under === tk, 'three on top');
+sl = Engine.slots([cm, tk]); ok(sl.top === cm && sl.under === tk, 'tank under a cami'); ok(!Engine.slots([te, pc('t2', 'longsleeve', 'grey')]).under, 'two ordinary tops: nothing underneath');
+var sheer = [pc('sh1', 'sheertop', 'black'), tk, cm, pc('tr', 'trousers', 'black'), pc('je', 'jeans', 'denim'), pc('an', 'ankleboots', 'black'), pc('bg', 'structuredbag', 'black')], seen1 = 0;
+[5, 15, 25].forEach(function (f) { Engine.suggest(sheer, cx(f), 'nightout', { seed: 4, mustId: 'sh1' }).outfits.forEach(function (o) { var a = Engine.slots(o.items); seen1++; ok(a.top.id === 'sh1' && a.under && a.under.id === 'cm', 'something under the sheer top: ' + types(o)); ok(/goes underneath/.test(o.reasons.text.join(' ')), 'and says so'); }); }); ok(seen1 > 2, 'sheer looks made');
+Engine.suggest(Samples, cx(24), 'casual', { seed: 2 }).outfits.forEach(function (o) { ok(!Engine.slots(o.items).under, 'nothing extra underneath in the heat'); });
+var ex = Engine.explain([te, pc('je', 'jeans', 'denim'), tk], cx(15), 'casual'); ok(ex.text.length > 1 && /underneath/.test(ex.text.join(' ')) && Engine.explain([te], cx(15), 'casual').text.length === 0, 'words for a look that already exists');
+// What the owner turned down or saved moves the pairs.
+var pr = {}, first = Engine.suggest(Samples, cx(15), 'minimal', { seed: 9 }).outfits[0], a1 = Engine.slots(first.items); pr[[a1.top.id, a1.bottom.id].sort().join('|')] = -6;
+Engine.suggest(Samples, cx(15), 'minimal', { seed: 9, pairs: pr }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top && s.bottom && s.top.id === a1.top.id && s.bottom.id === a1.bottom.id), 'a turned-down pair stays away'); });
+// Two weeks away: a new top every day, no outfit twice, no bottom two days running.
+var trp = [], tdays = [], tcat = {}; 'tee shirt blouse tank polo longsleeve fineknit tee turtleneck tee longsleeve shirt blouse tee tank fineknit'.split(' ').forEach(function (x, n) { trp.push(pc('tt' + n, x, ['white', 'black', 'cream', 'grey', 'lightgrey'][n % 5])); });
+['jeans', 'trousers', 'chinos', 'widepants', 'jeans'].forEach(function (x, n) { trp.push(pc('tp' + n, x, ['denim', 'black', 'beige', 'grey', 'white'][n])); }); trp.push(pc('ts1', 'sneakers', 'white'), pc('ts2', 'loafers', 'black'), pc('ts3', 'ankleboots', 'black'), pc('tc', 'trench', 'beige'), pc('tb', 'tote', 'black'), pc('tl', 'cardigan', 'grey'));
+trp.forEach(function (i) { tcat[i.id] = i.cat; }); for (var dn2 = 0; dn2 < 14; dn2++) tdays.push({ items: [] });
+tdays.forEach(function (d, n) { var o = Engine.suggest(trp, cx(15), 'casual', { seed: 1000 + n * 37, bonus: Track.trip(tdays, n, tcat), ignoreWash: true, count: 1, avoid: tdays.filter(function (x) { return x.items.length; }).map(function (x) { return Engine.mixKey(x.items.map(function (id) { return trp.filter(function (i) { return i.id === id; })[0]; })); }) }).outfits[0]; d.items = o.items.map(function (i) { return i.id; }); });
+var ttops = {}, tmix = {}; tdays.forEach(function (d, n) {
+  var tp = d.items.filter(function (id) { return tcat[id] === 'top'; }), bt = d.items.filter(function (id) { return tcat[id] === 'bottom'; })[0], k = d.items.filter(function (id) { return /top|bottom|layer/.test(tcat[id]); }).sort().join();
+  tp.forEach(function (id) { ok(ttops[id] == null, 'trip top ' + id + ' again on day ' + n + ' after day ' + ttops[id]); ttops[id] = n; }); ok(!tmix[k], 'trip outfit twice on day ' + n); tmix[k] = 1;
+  if (n) ok(tdays[n - 1].items.indexOf(bt) < 0, 'same bottom two days running on day ' + n);
+});
 // Every outfit has a bag, and one that belongs to the occasion when there is one that goes.
 var bags = Samples.map(function (i) { var c = {}, k; for (k in i) c[k] = i[k]; c.styles = c.cat === 'bag' ? ['casual'] : ['casual', 'nightout', 'sporty']; return c; });
 bags.push(pc('bg1', 'clutch', 'black')); bags[bags.length - 1].styles = ['nightout'];
