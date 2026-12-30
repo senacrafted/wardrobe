@@ -42,6 +42,8 @@ var Engine = (function () {
     ['sheertop', 'Mesh or sheer top', 'top', 1, 2],
     ['sporttop', 'Workout top', 'top', 1, 1],
     ['longsleeve', 'Long sleeve top', 'top', 2, 1],
+    ['longtee', 'Long sleeve T-shirt', 'top', 2, 1],
+    ['sleeveless', 'Sleeveless top', 'top', 1, 2],
     ['shirt', 'Button-up shirt', 'top', 2, 3],
     ['flannel', 'Flannel shirt', 'top', 3, 1],
     ['denimshirt', 'Denim shirt', 'top', 2, 1],
@@ -212,15 +214,15 @@ var Engine = (function () {
   // Add an aesthetic by adding an entry here; the whole app reads from this list.
   var STYLES = [
     { id: 'minimal', name: 'Minimal', blurb: 'Clean lines, few colors, nothing extra', dressy: 2, accents: 0, colors: words('black white cream beige lightgrey midgrey grey navy'), patterns: words('solid'),
-      types: words('tee tank bodysuit shirt turtleneck fineknit longsleeve trousers widepants jeans croppedjeans boyfriendjeans momjeans midiskirt dress slipdress knitdress blazer jumper woolcoat trench loafers sneakers ankleboots chelseaboots mules tote structuredbag') },
+      types: words('tee tank sleeveless bodysuit shirt turtleneck fineknit longsleeve longtee trousers widepants jeans croppedjeans boyfriendjeans momjeans midiskirt dress slipdress knitdress blazer jumper woolcoat trench loafers sneakers ankleboots chelseaboots mules tote structuredbag') },
     { id: 'casual', name: 'Everyday casual', blurb: 'Easy pieces you reach for without thinking', dressy: 1.2, accents: 1, colors: words('black white cream beige lightgrey midgrey grey navy denim lightblue blue olive brown green burgundy teal'), patterns: words('solid stripe check floral print'),
-      types: words('flannel denimshirt linenshirt tee tank longsleeve croptop jeans croppedjeans boyfriendjeans momjeans widejeans barreljeans baggyjeans skinnyjeans slimjeans flarejeans bootcutjeans chinos shorts denimshorts denimskirt joggers leggings summerdress overalls hoodie ziphoodie sweatshirt cardigan jumper overshirt denimjacket puffer bomber sneakers hightops sandals slides ankleboots crossbody tote backpack cap sunglasses') },
+      types: words('flannel denimshirt linenshirt tee tank sleeveless longsleeve longtee croptop jeans croppedjeans boyfriendjeans momjeans widejeans barreljeans baggyjeans skinnyjeans slimjeans flarejeans bootcutjeans chinos shorts denimshorts denimskirt joggers leggings summerdress overalls hoodie ziphoodie sweatshirt cardigan jumper overshirt denimjacket puffer bomber sneakers hightops sandals slides ankleboots crossbody tote backpack cap sunglasses') },
     { id: 'cleangirl', name: 'Clean girl', blurb: 'Fresh, polished basics in soft tones', dressy: 1.6, accents: 1, colors: words('white cream beige lightgrey midgrey lightblue pink denim brown gold sage'), patterns: words('solid stripe'),
-      types: words('linenshirt tank cami tee bodysuit longsleeve croptop fineknit jeans croppedjeans boyfriendjeans momjeans widejeans barreljeans baggyjeans leggings yogapants linentrousers widepants trousers summerdress slipdress cardigan blazer hoodie sweatshirt trench sneakers flats sandals mules shoulderbag tote jewellery earrings necklace sunglasses') },
+      types: words('linenshirt tank sleeveless cami tee bodysuit longsleeve longtee croptop fineknit jeans croppedjeans boyfriendjeans momjeans widejeans barreljeans baggyjeans leggings yogapants linentrousers widepants trousers summerdress slipdress cardigan blazer hoodie sweatshirt trench sneakers flats sandals mules shoulderbag tote jewellery earrings necklace sunglasses') },
     { id: 'sporty', name: 'Sporty', blurb: 'Made to move, gym to street', dressy: 1, accents: 1, colors: words('black white midgrey grey lightgrey navy blue pink lilac sage red teal'), patterns: words('solid stripe print'),
-      types: words('sportsbra sporttop tank tee croptop leggings yogapants bikeshorts joggers shorts skort unitard trackjacket hoodie ziphoodie sweatshirt fleece windbreaker puffer puffervest sneakers runners slides gymbag beltbag backpack cap') },
+      types: words('sportsbra sporttop tank sleeveless tee croptop leggings yogapants bikeshorts joggers shorts skort unitard trackjacket hoodie ziphoodie sweatshirt fleece windbreaker puffer puffervest sneakers runners slides gymbag beltbag backpack cap') },
     { id: 'streetwear', name: 'Streetwear', blurb: 'Baggy shapes, sneakers and graphics', dressy: 1, accents: 1, colors: words('black white midgrey grey lightgrey beige olive red blue brown denim'), patterns: words('solid stripe print check'),
-      types: words('flannel denimshirt tee longsleeve croptop bandeau widejeans barreljeans baggyjeans cargo joggers shorts denimshorts hoodie ziphoodie sweatshirt trackjacket overshirt bomber puffer leatherjacket sneakers hightops platforms combatboots crossbody beltbag backpack cap buckethat hat sunglasses') },
+      types: words('flannel denimshirt tee longsleeve longtee croptop bandeau widejeans barreljeans baggyjeans cargo joggers shorts denimshorts hoodie ziphoodie sweatshirt trackjacket overshirt bomber puffer leatherjacket sneakers hightops platforms combatboots crossbody beltbag backpack cap buckethat hat sunglasses') },
     { id: 'oldmoney', name: 'Old money', blurb: 'Knitwear, loafers and heritage colors', dressy: 2.5, accents: 1, colors: words('navy cream white camel beige brown green burgundy midgrey grey lightblue gold'), patterns: words('solid stripe check'),
       types: words('linenshirt shirt polo fineknit turtleneck blouse trousers widepants chinos linentrousers midiskirt pencilskirt dress shirtdress jumper cardigan knitvest blazer waistcoat woolcoat trench loafers flats tallboots oxfords structuredbag belt silkscarf jewellery watch earrings') },
     { id: 'tailored', name: 'Modern classic', blurb: 'Sharp tailoring for work and evenings', dressy: 3, accents: 1, colors: words('black navy midgrey grey white cream camel lightblue burgundy silver gold'), patterns: words('solid stripe check'),
@@ -230,9 +232,9 @@ var Engine = (function () {
     { id: 'preppy', name: 'Preppy', blurb: 'Collars, pleats and stripes', dressy: 2, accents: 2, colors: words('navy white green red burgundy cream lightblue pink yellow camel'), patterns: words('solid stripe check'),
       types: words('linenshirt polo shirt fineknit chinos dressshorts skort miniskirt shirtdress knitvest cardigan jumper blazer woolcoat trench loafers maryjanes flats oxfords sneakers shoulderbag belt hairpiece') },
     { id: 'parisian', name: 'Parisian', blurb: 'Effortless, with one good detail', dressy: 2.2, accents: 1, colors: words('black white navy cream red camel midgrey grey denim beige'), patterns: words('solid stripe floral'),
-      types: words('linenshirt tee longsleeve shirt blouse fineknit turtleneck jeans croppedjeans boyfriendjeans momjeans flarejeans bootcutjeans trousers midiskirt miniskirt dress slipdress blazer cardigan trench woolcoat leatherjacket flats maryjanes kittenheels loafers ankleboots shoulderbag structuredbag silkscarf belt sunglasses') },
+      types: words('linenshirt tee longsleeve longtee shirt blouse fineknit turtleneck jeans croppedjeans boyfriendjeans momjeans flarejeans bootcutjeans trousers midiskirt miniskirt dress slipdress blazer cardigan trench woolcoat leatherjacket flats maryjanes kittenheels loafers ankleboots shoulderbag structuredbag silkscarf belt sunglasses') },
     { id: 'scandi', name: 'Scandi', blurb: 'Roomy shapes, soft neutrals, a pop of color', dressy: 1.8, accents: 1, colors: words('white cream beige lightgrey midgrey grey black lightblue sage pink lilac yellow brown teal'), patterns: words('solid stripe check'),
-      types: words('linenshirt denimshirt tee shirt fineknit turtleneck longsleeve widejeans barreljeans baggyjeans widepants maxiskirt midiskirt dress knitdress jumper cardigan overshirt blazer woolcoat puffer teddy trench sneakers mules chelseaboots loafers tote bucketbag scarf hat') },
+      types: words('linenshirt denimshirt tee shirt fineknit turtleneck longsleeve longtee widejeans barreljeans baggyjeans widepants maxiskirt midiskirt dress knitdress jumper cardigan overshirt blazer woolcoat puffer teddy trench sneakers mules chelseaboots loafers tote bucketbag scarf hat') },
     { id: 'coquette', name: 'Coquette', blurb: 'Bows, lace and soft pinks', dressy: 2, accents: 2, colors: words('pink white cream lilac lightblue red burgundy hotpink'), patterns: words('solid floral check'),
       types: words('cami bralette corset blouse croptop fineknit miniskirt skort minidress slipdress summerdress cardigan shrug furcoat flats maryjanes kittenheels heels shoulderbag hairpiece necklace earrings tights') },
     { id: 'romantic', name: 'Soft romantic', blurb: 'Florals and floaty layers', dressy: 2.1, accents: 2, colors: words('pink cream white lilac sage lightblue burgundy beige yellow green'), patterns: words('solid floral'),
@@ -240,11 +242,11 @@ var Engine = (function () {
     { id: 'boho', name: 'Boho', blurb: 'Earthy, loose and layered', dressy: 1.4, accents: 2, colors: words('brown camel cream beige olive orange burgundy white yellow green teal'), patterns: words('solid floral print'),
       types: words('linenshirt denimshirt tunic blouse offshoulder cami bralette halter linentrousers flarejeans bootcutjeans widepants maxiskirt denimshorts summerdress maxidress romper kimono cardigan suedejacket denimjacket sandals wedges cowboyboots ankleboots bucketbag tote belt necklace bracelet sunhat') },
     { id: 'coastal', name: 'Coastal', blurb: 'Linen, stripes and sea colors', dressy: 1.6, accents: 1, colors: words('white cream beige lightblue blue navy sage denim teal'), patterns: words('solid stripe'),
-      types: words('linenshirt denimshirt tank tee shirt blouse longsleeve linentrousers widepants jeans croppedjeans boyfriendjeans momjeans shorts dressshorts summerdress maxidress shirtdress romper cardigan jumper overshirt sandals slides flats wedges sneakers tote sunhat sunglasses coverup') },
+      types: words('linenshirt denimshirt tank sleeveless tee shirt blouse longsleeve longtee linentrousers widepants jeans croppedjeans boyfriendjeans momjeans shorts dressshorts summerdress maxidress shirtdress romper cardigan jumper overshirt sandals slides flats wedges sneakers tote sunhat sunglasses coverup') },
     { id: 'y2k', name: 'Y2K', blurb: 'Low-rise, shine and early 2000s fun', dressy: 1.4, accents: 3, colors: words('pink hotpink silver white black denim lightblue lilac red brown'), patterns: words('solid stripe check floral print'),
-      types: words('croptop bandeau halter corset cami tank tee sheertop flarejeans bootcutjeans widejeans barreljeans baggyjeans cargo capris denimskirt miniskirt denimshorts minidress ziphoodie trackjacket shrug puffer leatherjacket platforms heels kittenheels tallboots sneakers shoulderbag sunglasses belt') },
+      types: words('croptop bandeau halter corset cami tank sleeveless tee sheertop flarejeans bootcutjeans widejeans barreljeans baggyjeans cargo capris denimskirt miniskirt denimshorts minidress ziphoodie trackjacket shrug puffer leatherjacket platforms heels kittenheels tallboots sneakers shoulderbag sunglasses belt') },
     { id: 'edgy', name: 'Edgy', blurb: 'Leather, black and hardware', dressy: 1.7, accents: 1, colors: words('black midgrey grey white silver burgundy red brown denim'), patterns: words('solid check print stripe'),
-      types: words('flannel tee tank bodysuit corset sheertop bodycon turtleneck skinnyjeans slimjeans leatherpants widejeans barreljeans baggyjeans cargo miniskirt slipdress minidress leatherjacket bomber blazer combatboots platforms ankleboots tallboots crossbody shoulderbag belt ring necklace sunglasses') },
+      types: words('flannel tee tank sleeveless bodysuit corset sheertop bodycon turtleneck skinnyjeans slimjeans leatherpants widejeans barreljeans baggyjeans cargo miniskirt slipdress minidress leatherjacket bomber blazer combatboots platforms ankleboots tallboots crossbody shoulderbag belt ring necklace sunglasses') },
     { id: 'nightout', name: 'Night out', blurb: 'Dressed up for dinner and drinks', dressy: 3, accents: 1, colors: words('black white silver gold red burgundy pink hotpink purple green cream'), patterns: words('solid print'),
       types: words('corset bodysuit halter cami bandeau offshoulder sheertop trousers leatherpants miniskirt midiskirt minidress slipdress bodycon eveningdress jumpsuit blazer leatherjacket furcoat heels heeledsandals kittenheels tallboots clutch shoulderbag jewellery earrings necklace bracelet') },
     { id: 'formal', name: 'Formal event', blurb: 'Weddings, galas and big occasions', dressy: 3, accents: 1, colors: words('black navy burgundy green silver gold red cream lilac lightblue pink teal'), patterns: words('solid floral'),
@@ -254,11 +256,11 @@ var Engine = (function () {
     { id: 'cottage', name: 'Cottagecore', blurb: 'Gingham, puff sleeves and garden days', dressy: 1.6, accents: 2, colors: words('cream white sage green pink yellow brown beige lightblue red'), patterns: words('solid floral check'),
       types: words('flannel linenshirt blouse tunic offshoulder midiskirt maxiskirt summerdress dress maxidress overalls cardigan jumper knitvest flats maryjanes sandals rainboots ankleboots tote sunhat hairpiece') },
     { id: 'western', name: 'Western', blurb: 'Denim, suede and cowboy boots', dressy: 1.6, accents: 1, colors: words('denim brown camel white cream black beige red'), patterns: words('solid check print floral'),
-      types: words('flannel denimshirt shirt tee tank bodysuit halter jeans croppedjeans boyfriendjeans momjeans flarejeans bootcutjeans denimskirt denimshorts summerdress minidress denimjacket suedejacket leatherjacket overshirt cowboyboots ankleboots bucketbag shoulderbag belt') },
+      types: words('flannel denimshirt shirt tee tank sleeveless bodysuit halter jeans croppedjeans boyfriendjeans momjeans flarejeans bootcutjeans denimskirt denimshorts summerdress minidress denimjacket suedejacket leatherjacket overshirt cowboyboots ankleboots bucketbag shoulderbag belt') },
     { id: 'outdoor', name: 'Outdoorsy', blurb: 'Hikes, dog walks and bad weather', dressy: 1, accents: 2, colors: words('olive green brown beige black midgrey grey orange blue navy cream teal'), patterns: words('solid check stripe'),
-      types: words('flannel sporttop tee longsleeve sportsbra cargo leggings joggers shorts bikeshorts fleece hoodie ziphoodie overshirt trackjacket puffer puffervest parka windbreaker raincoat skijacket hikingboots runners snowboots rainboots backpack beltbag cap hat gloves') },
+      types: words('flannel sporttop tee longsleeve longtee sportsbra cargo leggings joggers shorts bikeshorts fleece hoodie ziphoodie overshirt trackjacket puffer puffervest parka windbreaker raincoat skijacket hikingboots runners snowboots rainboots backpack beltbag cap hat gloves') },
     { id: 'lounge', name: 'Cozy lounge', blurb: 'Soft things for slow days', dressy: 1, accents: 1, colors: words('cream beige lightgrey midgrey grey white pink brown black sage lilac'), patterns: words('solid stripe check'),
-      types: words('flannel tank tee longsleeve bralette leggings yogapants joggers bikeshorts shorts knitdress hoodie ziphoodie sweatshirt cardigan jumper fleece teddy slides sneakers mules tote hat') }
+      types: words('flannel tank sleeveless tee longsleeve longtee bralette leggings yogapants joggers bikeshorts shorts knitdress hoodie ziphoodie sweatshirt cardigan jumper fleece teddy slides sneakers mules tote hat') }
   ];
 
   function index(list) { var m = {}, i; for (i = 0; i < list.length; i++) m[list[i].id] = list[i]; return m; }
@@ -430,7 +432,7 @@ var Engine = (function () {
     NEAT = words('cami tank croptop bodysuit corset bandeau halter fineknit turtleneck sheertop sporttop offshoulder longsleeve'), BULKY = words('jumper hoodie sweatshirt'), COVERS = words('jumper hoodie sweatshirt ziphoodie fleece cardigan knitvest trackjacket'),
     SLIM = words('skinnyjeans leggings bikeshorts'), TINY = words('croptop bandeau corset bralette sportsbra halter cami'),
     DAINTY = words('heels kittenheels heeledsandals flats'), CHUNKY = words('platforms combatboots snowboots hikingboots'), SPORTY = words('hightops runners slides platforms'),
-    SMARTLEG = words('trousers widepants linentrousers dressshorts pencilskirt midiskirt'), UNDER = words('tee tank cami croptop bodysuit bandeau halter bralette longsleeve fineknit turtleneck sporttop'), SHORT = words('bomber denimjacket leatherjacket suedejacket trackjacket puffer windbreaker puffervest');
+    SMARTLEG = words('trousers widepants linentrousers dressshorts pencilskirt midiskirt'), UNDER = words('tee tank sleeveless cami croptop bodysuit bandeau halter bralette longsleeve longtee fineknit turtleneck sporttop'), SHORT = words('bomber denimjacket leatherjacket suedejacket trackjacket puffer windbreaker puffervest');
   function light(p) { return p.hex ? hexLab(p.hex)[0] : hexLab(color(p.color).hex)[0]; }
   function isDenim(p) { return p.color === 'denim'; }
   function shapeScore(o, ctx) {
@@ -447,11 +449,11 @@ var Engine = (function () {
       if (has(COVERS, l.type) && /sheertop|corset|bandeau|halter|offshoulder/.test(t.type)) s -= 10; // a top that is there to be seen is never hidden under a knit
       else if (has(BULKY, l.type) && t.type === 'croptop') s -= 2;
       if (l.type === 'blazer' && has(NEAT, t.type)) s += 0.6;
-      if (/vest|waistcoat/.test(l.type)) s += /shirt|longsleeve|turtleneck|tee|blouse/.test(t.type) ? 0.8 : -1;
+      if (/vest|waistcoat/.test(l.type)) s += /shirt|longsleeve|longtee|turtleneck|tee|blouse/.test(t.type) ? 0.8 : -1;
       if (/overshirt|denimjacket/.test(l.type) && opens(t)) s -= 1.5;
       if (opens(l)) {
         if (!has(UNDER, t.type)) s -= 7; // open over something plain and close, never over another collar
-        else if (/^(shirt|linenshirt)$/.test(l.type) && /turtleneck|fineknit|longsleeve/.test(t.type)) s -= t.type === 'longsleeve' ? 2.5 : 5; // a crisp shirt goes open over a tee or tank; knits go over the shirt
+        else if (/^(shirt|linenshirt)$/.test(l.type) && /turtleneck|fineknit|longsleeve|longtee/.test(t.type)) s -= t.type === 'longsleeve' ? 2.5 : 5; // a crisp shirt goes open over a tee or tank; knits go over the shirt
         else if (l.type === 'shirt' && l.dressy > 2) s -= 1; // a dress shirt looks best buttoned
       }
     }
@@ -559,7 +561,7 @@ var Engine = (function () {
     if (Math.abs(d) > 0.7) s -= (Math.abs(d) - 0.7) * (d < 0 ? 1.5 : 1.7);
     if (ctx.feels > 22) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 14;
     if (ctx.feels > 21 && o.layer && o.layer.warmth >= 4) s -= 5;
-    if (ctx.feels >= 24) { if (o.layer && !opens(o.layer)) s -= 6; if (o.top && /longsleeve|turtleneck|fineknit/.test(o.top.type)) s -= 3; } // no knit over the top and no long sleeves in real heat, when there is a choice
+    if (ctx.feels >= 24) { if (o.layer && !opens(o.layer)) s -= 6; if (o.top && /longsleeve|longtee|turtleneck|fineknit/.test(o.top.type)) s -= 3; } // no knit over the top and no long sleeves in real heat, when there is a choice
     s += legScore(o.dress ? o.dress.warmth : o.bottom.warmth, ctx.feels);
     if (ctx.rain || ctx.snow) s += o.coat ? (o.coat.rain ? 3.5 : -1) : -1.5;
     if (o.coat && o.coat.type === 'raincoat' && !ctx.rain && !ctx.snow) s -= 2;

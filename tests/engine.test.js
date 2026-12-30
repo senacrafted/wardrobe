@@ -195,6 +195,8 @@ shr.forEach(function (i) { i.styles = ['casual']; });
 ok(Engine.sheer(shr[0]) === '' && Engine.sheer(pc('x', 'sheertop', 'black')) === 'full' && Engine.sheer({ type: 'sheertop', sheer: 'no' }) === '', 'nothing is sheer unless said so');
 Engine.suggest(shr, cx(22), 'casual', { seed: 3, mustId: 'h1' }).outfits.forEach(function (o) { ok(!Engine.slots(o.items).under, 'a plain blouse gets nothing under it'); });
 shr[0].sheer = 'semi'; var und = 0; for (var q2 = 1; q2 < 6; q2++) Engine.suggest(shr, cx(22), 'casual', { seed: q2, mustId: 'h1' }).outfits.forEach(function (o) { var s = Engine.slots(o.items); if (s.top.id === 'h1') { und++; ok(s.under && s.under.id === 'h3', 'semi sheer white blouse over ' + (s.under ? s.under.color : 'nothing')); } }); ok(und > 0, 'the semi sheer blouse is suggested');
+ok(Engine.type('longtee').name === 'Long sleeve T-shirt' && Engine.type('sleeveless').cat === 'top' && !Engine.base({ type: 'sleeveless' }), 'long sleeve T-shirt and sleeveless top are top types');
+ok(Engine.suggest([pc('n1', 'longtee', 'white'), pc('n2', 'sleeveless', 'black'), pc('n3', 'jeans', 'denim'), pc('n4', 'sneakers', 'white')], cx(18), 'casual', { seed: 2 }).outfits.length > 0, 'the new top types make outfits');
 // What the owner turned down or saved moves the pairs.
 var pr = {}, first = Engine.suggest(Samples, cx(15), 'minimal', { seed: 9 }).outfits[0], a1 = Engine.slots(first.items); pr[[a1.top.id, a1.bottom.id].sort().join('|')] = -6;
 Engine.suggest(Samples, cx(15), 'minimal', { seed: 9, pairs: pr }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top && s.bottom && s.top.id === a1.top.id && s.bottom.id === a1.bottom.id), 'a turned-down pair stays away'); });
