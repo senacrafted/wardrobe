@@ -1,13 +1,13 @@
 /* A magazine page: inky serif headlines, clothes laid out and numbered on grey paper. The clothes are the only color. Works from Safari 15 (iPad Air 2). */
 :root { --ink: #26282c; --soft: #666868; --line: #dcdcd9; --field: #c6c6c3; --wash: #ebebe8; --page: #f7f7f5; --paper: linear-gradient(170deg, #ececea, #e0e0de); --serif: "Iowan Old Style", Charter, "Palatino Linotype", Georgia, serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; } /* no pinch or double-tap zoom: the page stays at its own size */
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 "Avenir Next", Avenir, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 600; }
 h1, h2 { font-family: var(--serif); font-weight: 700; letter-spacing: -.02em; }
 h1 { font-size: 46px; line-height: .98; } h2 { font-size: 23px; margin-bottom: 12px; } h3 { font-size: 16px; margin: 22px 0 8px; }
 p { margin: 0 0 12px; } b, strong { font-weight: 600; } small, .soft { color: var(--soft); font-size: 14px; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; } input, select, textarea { font-size: max(16px, 1em); } /* under 16px Safari zooms in on a field and stays there */
 button, label, a, input { touch-action: manipulation; } button:active, .file:active { opacity: .55; }
 button { cursor: pointer; background: none; border: 0; padding: 0; margin: 0; text-align: left; -webkit-appearance: none; border-radius: 0; }
 button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }

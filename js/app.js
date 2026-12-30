@@ -952,6 +952,10 @@
   ['touchstart', 'mousedown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = Date.now(); }, true); });
   // Being opened counts as being used.
   function opened() { if (!document.hidden) { touched = Date.now(); setTimeout(newer, 21000); } }
+  // The page keeps its own size: no pinch zoom, and it is put back to full size whenever the app comes to the front.
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (e) { document.addEventListener(e, function (ev) { ev.preventDefault(); }, { passive: false }); });
+  function unzoom() { var m = document.querySelector('meta[name=viewport]'), c; if (!m || document.hidden) return; c = m.getAttribute('content'); m.setAttribute('content', c + ' '); setTimeout(function () { m.setAttribute('content', c); }, 50); }
+  document.addEventListener('visibilitychange', unzoom); window.addEventListener('pageshow', unzoom); window.addEventListener('orientationchange', unzoom);
   document.addEventListener('visibilitychange', opened); window.addEventListener('pageshow', opened);
   opened(); setInterval(newer, 5 * 6e4);
 
