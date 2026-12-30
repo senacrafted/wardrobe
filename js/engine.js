@@ -467,9 +467,19 @@ var Engine = (function () {
       if ((has(BULKY, l.type) || l.type === 'cardigan') && /denimjacket|leatherjacket|bomber/.test(c.type)) s -= 1.5;
     }
     if (c && b && /woolcoat|trench/.test(c.type) && /joggers|bikeshorts|cargo/.test(b.type)) s -= 1;
+    // Lengths: a short jacket over a long skirt or dress or a wide leg, a long coat over a short hem. A hem is clearly longer or clearly shorter than the coat.
+    if (c && has(SHORT, c.type) && jean && (/maxiskirt|midiskirt|maxidress|^dress$|slipdress|knitdress/.test(jean.type) || has(LOOSE, jean.type))) s += 0.5;
+    if (c && /woolcoat|trench|teddy|furcoat/.test(c.type) && jean && /miniskirt|skort|minidress|denimskirt|bodycon|shorts/.test(jean.type)) s += 0.4;
+    // Textures: one soft or shiny piece against a rough one; never leather on leather.
+    if (c && b && c.type === 'leatherjacket' && b.type === 'leatherpants') s -= 3;
+    if (jean && /slipdress|midiskirt|maxiskirt|summerdress/.test(jean.type) && (l && /jumper|cardigan/.test(l.type) || c && /leatherjacket|denimjacket/.test(c.type))) s += 0.6;
+    if (t && b && /cami|bodysuit|sheertop|blouse|corset/.test(t.type) && /jeans$/.test(b.type)) s += 0.3; // a dressy top is relaxed by denim
     if (sh && jean) {
       if (/baggyjeans|cargo|boyfriendjeans/.test(jean.type) && has(DAINTY, sh.type)) s -= 1.4;
       if (jean.type === 'barreljeans' && has(CHUNKY, sh.type)) s -= 1.4;
+      // Stylists' shoe advice per cut (researched 2026-12-30): a wide or flared leg wants a sleek or heeled shoe, a straight or baggy leg no heavy boot.
+      if (/^(widejeans|flarejeans|bootcutjeans)$/.test(jean.type)) s += /ankleboots|heels|kittenheels|heeledsandals|flats|loafers|platforms|chelseaboots/.test(sh.type) ? 0.7 : /combatboots|snowboots|hikingboots|slides/.test(sh.type) ? -0.8 : 0;
+      if (/^(jeans|slimjeans|baggyjeans|momjeans)$/.test(jean.type)) s += /combatboots|snowboots|hikingboots/.test(sh.type) ? -0.8 : jean.type !== 'baggyjeans' && /ankleboots|kittenheels|flats|loafers|sneakers|maryjanes/.test(sh.type) ? 0.4 : 0;
       if (jean.type === 'croppedjeans' && /ankleboots|loafers|flats|maryjanes/.test(sh.type)) s += 0.7;
       if (has(LOOSE, jean.type) && /jeans|cargo/.test(jean.type) && /sneakers|hightops/.test(sh.type)) s += 0.6;
       if (has(SMARTLEG, jean.type)) s += has(SPORTY, sh.type) ? -3 : /loafers|oxfords|heels|ankleboots|maryjanes|flats|chelseaboots|heeledsandals/.test(sh.type) ? 0.7 : 0;
@@ -514,7 +524,9 @@ var Engine = (function () {
     s -= bad * 4 + weak * 0.9;
     if (!bad) { d = 0; for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) if (GOOD[all[i] + ' ' + all[j]]) d++; s += Math.min(2, d) * 0.45; }
     if (count > 3) s -= (count - 3) * 0.7;
-    if (count === 1 && items.length > 2) s -= 0.4;
+    // One color from head to toe works when the shades differ; neutrals of one family (creams to browns, or greys to black) read as tonal.
+    if (count === 1 && items.length > 2) { d = items.map(light); if (Math.max.apply(null, d) - Math.min.apply(null, d) < 0.12) s -= 0.4; }
+    if (count > 1 && !accents.length && (all.every(function (k) { return /^(white|cream|beige|camel|brown)$/.test(k); }) || all.every(function (k) { return /^(white|lightgrey|midgrey|grey|black)$/.test(k); }))) s += 0.5;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
     s += Math.min(2, echoes(items).length) * 1.3;
     function metal(m) { return items.some(function (p) { return p.color === m || p.accent === m; }); }
