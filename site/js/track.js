@@ -21,6 +21,11 @@ var Track = (function () {
     minidress: 1, maxidress: 1, slipdress: 2, bodycon: 1, shirtdress: 1, eveningdress: 1, romper: 1, overalls: 5, unitard: 1,
     sweatshirt: 3, ziphoodie: 3, fleece: 5, trackjacket: 3, knitvest: 5, overshirt: 4, flannel: 3, denimshirt: 3, linenshirt: 1, shrug: 5, kimono: 4,
     bra: 3, straplessbra: 3, pushupbra: 3, panties: 1, shapewear: 1, thermals: 1, socks: 1, tights: 1, bikini: 1, swimsuit: 1, coverup: 2, pajamas: 3, robe: 5 };
+  // A piece that was worn rests for a week and then comes back by itself. Nothing is asked about washing.
+  // back: when the owner said it can be worn again sooner.
+  var RESTDAYS = 7;
+  function restLeft(i, k) { var t = date(k).getTime(), d; if (!/^(top|bottom|dress|layer)$/.test(i.cat) || !i.lastWorn || i.lastWorn <= (i.back || 0) || t < i.lastWorn) return 0; // coats, shoes and bags are worn day after day d = RESTDAYS - Math.round((t - i.lastWorn) / 864e5); return d > 0 ? d : 0; }
+  function resting(i, k) { return restLeft(i, k) > 0; }
   function washAfter(type) { var t = Engine.type(type); return WASH[type] || (t && t.cat === 'top' ? 1 : 0); }
 
   // Changes one piece for one wear, or takes one wear back. 0 in "after" means it never needs washing by count.
@@ -28,10 +33,8 @@ var Track = (function () {
     var last = 0;
     if (!back) {
       i.worn = (i.worn || 0) + 1; i.since = (i.since || 0) + 1; i.lastWorn = Math.max(i.lastWorn || 0, date(k).getTime());
-      if (i.after && i.since >= i.after) i.wash = true;
     } else {
       i.worn = Math.max(0, (i.worn || 0) - 1); i.since = Math.max(0, (i.since || 0) - 1);
-      if (i.wash && i.after && i.since < i.after) i.wash = false;
       (days || []).forEach(function (d) { if (d.done && d.items.indexOf(i.id) >= 0) last = Math.max(last, date(d.date).getTime()); });
       i.lastWorn = last;
     }
@@ -94,5 +97,5 @@ var Track = (function () {
       brands: Object.keys(brands).map(function (b) { return { id: b, n: brands[b] }; }).sort(function (a, b) { return b.n - a.n; })
     };
   }
-  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, worn: worn, rest: rest, trip: trip, seed: seed, stats: stats };
+  return { price: price, key: key, date: date, add: add, isKey: isKey, range: range, month: month, washAfter: washAfter, resting: resting, restLeft: restLeft, worn: worn, rest: rest, trip: trip, seed: seed, stats: stats };
 })();

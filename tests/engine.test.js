@@ -33,8 +33,8 @@ Samples.forEach(function (it) {
     ok(o.items.indexOf(it) >= 0, 'keeps chosen piece ' + it.name);
   });
 });
-var laundry = Samples.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.wash = c.type === 'jeans'; return c; });
-Engine.suggest(laundry, cx(14), 'cleangirl', { seed: 2 }).outfits.forEach(function (o) { ok(!any(types(o), ['jeans']), 'skips laundry'); });
+var laundry = {}; Samples.forEach(function (i) { if (i.type === 'jeans') laundry[i.id] = 1; });
+Engine.suggest(Samples, cx(14), 'cleangirl', { seed: 2, rest: laundry }).outfits.forEach(function (o) { ok(!any(types(o), ['jeans']), 'skips laundry'); });
 ok(Engine.suggest([], cx(14), 'minimal').missing.length === 3, 'empty wardrobe explains itself');
 ok(Engine.suggest([Samples[0]], cx(14), 'minimal').outfits.length === 0, 'one top is not an outfit');
 ok(Engine.colorScore([{ color: 'red' }, { color: 'green' }, { color: 'hotpink' }]).score < Engine.colorScore([{ color: 'red' }, { color: 'black' }]).score, 'clash scores lower');
@@ -42,7 +42,8 @@ ok(Engine.colorScore([{ color: 'red' }, { color: 'green' }, { color: 'hotpink' }
 var a0 = Engine.suggest(Samples, cx(14), 'minimal', { seed: 4 }).outfits[0], bad = Engine.mixKey(a0.items);
 Engine.suggest(Samples, cx(14), 'minimal', { seed: 4, avoid: [bad] }).outfits.forEach(function (o) { ok(Engine.mixKey(o.items) !== bad, 'disliked mix stays away'); });
 var it = { id: 'j', cat: 'bottom', type: 'jeans', color: 'denim', after: 2, price: 90, brand: 'X' };
-Track.worn(it, '2026-12-20'); ok(!it.wash && it.worn === 1, 'one wear is clean'); Track.worn(it, '2026-12-22'); ok(it.wash && it.since === 2, 'second wear needs washing');
+Track.worn(it, '2026-12-20'); ok(!it.wash && it.worn === 1, 'one wear'); Track.worn(it, '2026-12-22'); ok(!it.wash && it.since === 2, 'nothing asks for washing');
+ok(Track.resting(it, '2026-12-22') && Track.restLeft(it, '2026-12-25') === 4 && Track.resting(it, '2026-12-28') && !Track.resting(it, '2026-12-29') && !Track.resting(it, '2026-12-21'), 'a worn piece rests for seven days'); it.back = Track.date('2026-12-23').getTime(); ok(!Track.resting(it, '2026-12-24'), 'unless it is made available sooner'); it.back = 0; ok(!Track.resting({ cat: 'coat', lastWorn: it.lastWorn }, '2026-12-23'), 'a coat does not rest');
 Track.worn(it, '2026-12-22', true, [{ date: '2026-12-20', items: ['j'], done: true }]); ok(!it.wash && it.worn === 1 && Track.key(new Date(it.lastWorn)) === '2026-12-20', 'undo restores');
 var st = Track.stats([it, { id: 'k', cat: 'top', type: 'tee', color: 'white', price: 10 }], [{ date: '2026-12-20', items: ['j'], done: true }, { date: '2026-12-29', items: ['j'], done: false }], '2026-12-22');
 ok(st.value === 100 && st.outfits === 1 && st.perWear.length === 1 && st.perWear[0].cost === 90 && st.never.length === 1, 'stats add up');
@@ -188,6 +189,12 @@ ok(shp([pc('r1', 'tee', 'white'), pc('r2', 'widejeans', 'denim'), pc('r3', 'ankl
 ok(shp([pc('r1', 'tee', 'white'), pc('r2', 'maxiskirt', 'black'), pc('r3', 'sneakers', 'white'), pc('r4', 'leatherjacket', 'black')]) > shp([pc('r1', 'tee', 'white'), pc('r2', 'maxiskirt', 'black'), pc('r3', 'sneakers', 'white'), pc('r4', 'parka', 'black')]), 'a short jacket over a long skirt');
 ok(shp([pc('r1', 'tee', 'white'), pc('r2', 'leatherpants', 'black'), pc('r3', 'ankleboots', 'black'), pc('r4', 'leatherjacket', 'black')]) < shp([pc('r1', 'tee', 'white'), pc('r2', 'trousers', 'black'), pc('r3', 'ankleboots', 'black'), pc('r4', 'leatherjacket', 'black')]) - 2, 'no leather on leather');
 ok(Engine.colorScore([{ color: 'cream' }, { color: 'beige' }, { color: 'brown' }]).score > Engine.colorScore([{ color: 'cream' }, { color: 'beige' }, { color: 'midgrey' }]).score, 'tonal neutrals score higher');
+// Sheer is what the owner says it is. A semi sheer top gets a light piece under it, not a dark one.
+var shr = [pc('h1', 'blouse', 'white'), pc('h2', 'cami', 'black'), pc('h3', 'cami', 'cream'), pc('h4', 'jeans', 'denim'), pc('h5', 'sneakers', 'white'), pc('h6', 'tote', 'black')];
+shr.forEach(function (i) { i.styles = ['casual']; });
+ok(Engine.sheer(shr[0]) === '' && Engine.sheer(pc('x', 'sheertop', 'black')) === 'full' && Engine.sheer({ type: 'sheertop', sheer: 'no' }) === '', 'nothing is sheer unless said so');
+Engine.suggest(shr, cx(22), 'casual', { seed: 3, mustId: 'h1' }).outfits.forEach(function (o) { ok(!Engine.slots(o.items).under, 'a plain blouse gets nothing under it'); });
+shr[0].sheer = 'semi'; var und = 0; for (var q2 = 1; q2 < 6; q2++) Engine.suggest(shr, cx(22), 'casual', { seed: q2, mustId: 'h1' }).outfits.forEach(function (o) { var s = Engine.slots(o.items); if (s.top.id === 'h1') { und++; ok(s.under && s.under.id === 'h3', 'semi sheer white blouse over ' + (s.under ? s.under.color : 'nothing')); } }); ok(und > 0, 'the semi sheer blouse is suggested');
 // What the owner turned down or saved moves the pairs.
 var pr = {}, first = Engine.suggest(Samples, cx(15), 'minimal', { seed: 9 }).outfits[0], a1 = Engine.slots(first.items); pr[[a1.top.id, a1.bottom.id].sort().join('|')] = -6;
 Engine.suggest(Samples, cx(15), 'minimal', { seed: 9, pairs: pr }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top && s.bottom && s.top.id === a1.top.id && s.bottom.id === a1.bottom.id), 'a turned-down pair stays away'); });
