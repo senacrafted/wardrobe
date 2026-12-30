@@ -443,6 +443,7 @@ var Engine = (function () {
     }
     if (b && l && has(BULKY, l.type) && has(LOOSE, b.type)) s -= 0.7;
     if (l && t) {
+      if (l.type === 'cardigan' && /^(shirt|flannel|denimshirt|linenshirt)$/.test(t.type)) s -= 10; // two rows of buttons on top of each other
       if (has(COVERS, l.type) && /sheertop|corset|bandeau|halter|offshoulder/.test(t.type)) s -= 10; // a top that is there to be seen is never hidden under a knit
       else if (has(BULKY, l.type) && t.type === 'croptop') s -= 2;
       if (l.type === 'blazer' && has(NEAT, t.type)) s += 0.6;

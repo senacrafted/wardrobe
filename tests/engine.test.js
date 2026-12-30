@@ -177,6 +177,11 @@ ngt.forEach(function (i) { i.styles = ['casual']; }); [-2, 4].forEach(function (
 ok(Engine.clash('purple', 'grey') === 0 && Engine.clash('purple', 'midgrey') === 0 && Engine.clash('purple', 'black') === 1 && Engine.clash('purple', 'white') === 0, 'purple goes with grey, less with black');
 ok(Engine.clash('brown', 'burgundy') === 0 && Engine.clash('black', 'camel') === 0 && Engine.clash('lightblue', 'red') === 0, 'pairs from the color charts');
 ok(Engine.colorScore([{ color: 'brown' }, { color: 'blue' }]).score > Engine.colorScore([{ color: 'lightgrey' }, { color: 'blue' }]).score, 'brown with blue gets a plus');
+// A button-up cardigan does not go over a button-up shirt.
+var btn = [pc('u1', 'shirt', 'white'), pc('u2', 'flannel', 'cream'), pc('u3', 'tee', 'white'), pc('u4', 'cardigan', 'cream'), pc('u5', 'jeans', 'denim'), pc('u6', 'sneakers', 'white'), pc('u7', 'woolcoat', 'black'), pc('u8', 'tote', 'black')];
+btn.forEach(function (i) { i.styles = ['casual']; }); var cardi = 0;
+[2, 8, 14].forEach(function (f) { for (var q = 1; q < 10; q++) Engine.suggest(btn, cx(f), 'casual', { seed: q * 5 }).outfits.forEach(function (o) { var s = Engine.slots(o.items); if (s.layer && s.layer.type === 'cardigan') { cardi++; ok(s.top.type === 'tee', 'cardigan over ' + s.top.type); } }); });
+ok(cardi > 0, 'the cardigan is still worn, over the tee');
 // What the owner turned down or saved moves the pairs.
 var pr = {}, first = Engine.suggest(Samples, cx(15), 'minimal', { seed: 9 }).outfits[0], a1 = Engine.slots(first.items); pr[[a1.top.id, a1.bottom.id].sort().join('|')] = -6;
 Engine.suggest(Samples, cx(15), 'minimal', { seed: 9, pairs: pr }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top && s.bottom && s.top.id === a1.top.id && s.bottom.id === a1.bottom.id), 'a turned-down pair stays away'); });
