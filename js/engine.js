@@ -481,10 +481,12 @@ var Engine = (function () {
   }
 
   // Which colors go together. Two real colors only pair up when they are listed here; anything else is a clash.
-  var FRIENDS = pairs('blue lightblue, lightblue pink, lightblue burgundy, lightblue lilac, lightblue olive, lightblue yellow, lightblue teal, green pink, green sage, green olive, sage pink, sage lilac, sage burgundy, sage olive, olive burgundy, olive orange, olive pink, olive yellow, pink red, pink burgundy, pink hotpink, pink lilac, pink purple, pink teal, red burgundy, lilac purple, orange yellow, orange burgundy');
+  var FRIENDS = pairs('blue lightblue, lightblue pink, lightblue burgundy, lightblue lilac, lightblue olive, lightblue yellow, lightblue teal, green pink, green sage, green olive, sage pink, sage lilac, sage burgundy, sage olive, olive burgundy, olive orange, olive pink, olive yellow, pink red, pink burgundy, pink hotpink, pink lilac, pink purple, pink teal, lightblue red, red burgundy, lilac purple, orange yellow, orange burgundy');
   // Neutrals that do not go with everything. CLASH is ruled out like two clashing colors, WEAK only loses to a better match.
   var CLASH = pairs('black navy, black brown, black teal, brown purple, brown hotpink, brown black, navy purple, navy teal, denim teal, denim blue, camel hotpink, camel purple, grey brown'),
-    WEAK = pairs('black purple, grey purple, midgrey purple, black camel, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, beige yellow, grey camel, grey olive, grey navy, midgrey olive, midgrey camel, brown burgundy');
+    WEAK = pairs('black purple, black green, navy blue, navy green, navy denim, denim green, denim purple, denim lightblue, brown red, brown lilac, brown midgrey, camel yellow, camel pink, camel orange, grey camel, grey navy, midgrey olive, midgrey camel'),
+    // Pairings that are known to look good together (the owner's color charts, 2026-12-30): a small plus.
+    GOOD = pairs('brown blue, brown lightblue, brown pink, brown olive, brown sage, brown burgundy, brown navy, brown beige, brown white, brown cream, burgundy grey, burgundy midgrey, burgundy lightgrey, burgundy cream, burgundy white, burgundy black, burgundy beige, burgundy camel, burgundy lightblue, yellow grey, yellow midgrey, yellow black, yellow beige, navy pink, navy sage, navy camel, navy beige, navy cream, navy white, navy lightblue, navy olive, camel olive, camel sage, camel blue, camel cream, camel white, camel black, beige olive, beige pink, beige hotpink, beige lightblue, beige black, beige midgrey, olive white, sage grey, sage midgrey, sage white, sage beige, blue midgrey, orange cream, lightblue white, lightblue pink, black white, purple midgrey, purple lightgrey, purple grey');
   function pairs(s) { var m = {}; s.split(', ').forEach(function (p) { p = p.split(' '); m[p[0] + ' ' + p[1]] = m[p[1] + ' ' + p[0]] = 1; }); return m; }
   // 2: clash, 1: not the best match, 0: fine
   // tone: how light the darkest piece of a color is, 0 to 1. Black goes with blue as long as the blue is clearly blue, so not with near-black navy.
@@ -509,6 +511,7 @@ var Engine = (function () {
     for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) { d = clash(all[i], all[j], tone); if (d === 2) bad++; else if (d) weak++; }
     if (accents.length > 2) bad++; // three real colors at once is too much, even when each pair works
     s -= bad * 4 + weak * 0.9;
+    if (!bad) { d = 0; for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) if (GOOD[all[i] + ' ' + all[j]]) d++; s += Math.min(2, d) * 0.45; }
     if (count > 3) s -= (count - 3) * 0.7;
     if (count === 1 && items.length > 2) s -= 0.4;
     if (patterned > 1) s -= (patterned - 1) * 2.2;
@@ -612,7 +615,7 @@ var Engine = (function () {
     function addBase(o) {
       var list = pieces(o), s = 0;
       list.forEach(function (p) { s += p._s; });
-      s = s / list.length * 2 + colorScore(list).score + legScore((o.dress || o.bottom).warmth, ctx.feels) + shapeScore(o, ctx);
+      s = s / list.length * 2 + colorScore(list).score + (style.id === 'nightout' && list.some(function (p) { return p.color === 'purple'; }) && list.some(function (p) { return /grey$/.test(p.color); }) ? -4 : 0) + legScore((o.dress || o.bottom).warmth, ctx.feels) + shapeScore(o, ctx);
       if (hot(ctx)) s -= Math.max(0, (o.top || o.dress).warmth - 2) * 14;
       if (must && misfit(must, o.dress || o.bottom)) s -= 30; // building around these shoes: start from clothes that suit them
       bases.push({ o: o, score: s });
