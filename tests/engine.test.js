@@ -182,6 +182,12 @@ var btn = [pc('u1', 'shirt', 'white'), pc('u2', 'flannel', 'cream'), pc('u3', 't
 btn.forEach(function (i) { i.styles = ['casual']; }); var cardi = 0;
 [2, 8, 14].forEach(function (f) { for (var q = 1; q < 10; q++) Engine.suggest(btn, cx(f), 'casual', { seed: q * 5 }).outfits.forEach(function (o) { var s = Engine.slots(o.items); if (s.layer && s.layer.type === 'cardigan') { cardi++; ok(s.top.type === 'tee', 'cardigan over ' + s.top.type); } }); });
 ok(cardi > 0, 'the cardigan is still worn, over the tee');
+// Researched pairings: shoes per cut, lengths, textures, tonal looks.
+function shp(parts) { var o = {}; parts.forEach(function (p) { o[p.cat === 'layer' ? 'layer' : p.cat] = p; }); return Engine.shapeScore(o, cx(12)); }
+ok(shp([pc('r1', 'tee', 'white'), pc('r2', 'widejeans', 'denim'), pc('r3', 'ankleboots', 'black')]) > shp([pc('r1', 'tee', 'white'), pc('r2', 'widejeans', 'denim'), pc('r3', 'combatboots', 'black')]) + 1, 'a wide leg takes a sleek boot, not a heavy one');
+ok(shp([pc('r1', 'tee', 'white'), pc('r2', 'maxiskirt', 'black'), pc('r3', 'sneakers', 'white'), pc('r4', 'leatherjacket', 'black')]) > shp([pc('r1', 'tee', 'white'), pc('r2', 'maxiskirt', 'black'), pc('r3', 'sneakers', 'white'), pc('r4', 'parka', 'black')]), 'a short jacket over a long skirt');
+ok(shp([pc('r1', 'tee', 'white'), pc('r2', 'leatherpants', 'black'), pc('r3', 'ankleboots', 'black'), pc('r4', 'leatherjacket', 'black')]) < shp([pc('r1', 'tee', 'white'), pc('r2', 'trousers', 'black'), pc('r3', 'ankleboots', 'black'), pc('r4', 'leatherjacket', 'black')]) - 2, 'no leather on leather');
+ok(Engine.colorScore([{ color: 'cream' }, { color: 'beige' }, { color: 'brown' }]).score > Engine.colorScore([{ color: 'cream' }, { color: 'beige' }, { color: 'midgrey' }]).score, 'tonal neutrals score higher');
 // What the owner turned down or saved moves the pairs.
 var pr = {}, first = Engine.suggest(Samples, cx(15), 'minimal', { seed: 9 }).outfits[0], a1 = Engine.slots(first.items); pr[[a1.top.id, a1.bottom.id].sort().join('|')] = -6;
 Engine.suggest(Samples, cx(15), 'minimal', { seed: 9, pairs: pr }).outfits.forEach(function (o) { var s = Engine.slots(o.items); ok(!(s.top && s.bottom && s.top.id === a1.top.id && s.bottom.id === a1.bottom.id), 'a turned-down pair stays away'); });
