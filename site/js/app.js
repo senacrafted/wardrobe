@@ -756,7 +756,7 @@
     did: function (a) { var p = S.days.filter(function (d) { return d.id === a; })[0], n; if (!p) return; n = copy(p); n.done = true; commit(n, live(p), false, [], 'Noted.'); },
     undo: function (a) { var p = S.days.filter(function (d) { return d.id === a; })[0]; if (p) commit(null, live(p), p.done ? p : false, [a], 'Removed.'); },
     washed: function () {
-      var l = S.items.filter(rest).map(function (i) { i = copy(i); i.wash = false; i.since = 0; i.back = Date.now(); return i; });
+      var l = S.items.filter(rest).map(function (i) { i = copy(i); i.wash = false; i.since = 0; i.back = Math.max(Date.now(), i.lastWorn || 0); return i; });
       Store.write(l.map(function (i) { return ['put', 'item:' + i.id, i]; }), function (e) { if (e) return saveFail(e); l.forEach(function (u) { S.items = S.items.map(function (i) { return i.id === u.id ? u : i; }); }); S.result = null; S.filter = 'all'; render(); toast('All available again.'); });
     },
     month: function (a) { var d = new Date(+S.month.slice(0, 4), +S.month.slice(5) - 1 + +a, 1); S.month = Track.key(d).slice(0, 7); S.calDay = S.month === today0().slice(0, 7) ? today0() : S.month + '-01'; render(true); },
@@ -816,7 +816,12 @@
     sheer: function (a) { S.draft.sheer = a; render(true); },
     rise: function (a) { S.draft.rise = S.draft.rise === a ? '' : a; render(true); },
     warmth: function (a) { S.draft.warmth = +a; render(true); }, dressy: function (a) { S.draft.dressy = +a; auto(); render(true); },
-    rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () { S.draft.wash = false; S.draft.since = 0; S.draft.back = Date.now(); render(true); }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
+    rain: function () { S.draft.rain = !S.draft.rain; render(true); }, wash: function () {
+      // Saved at once, without Save changes. The wear is stamped at noon of its day, so "now" alone can be earlier than it.
+      var d = S.draft, at = Math.max(Date.now(), d.lastWorn || 0), u = byId(d.id); d.wash = false; d.since = 0; d.back = at;
+      if (S.isNew || !u) return render(true); u = copy(u); u.wash = false; u.since = 0; u.back = at;
+      Store.write([['put', 'item:' + u.id, u]], function (e) { if (e) return saveFail(e); S.items = S.items.map(function (i) { return i.id === u.id ? u : i; }); S.result = null; render(true); toast('Available again.'); });
+    }, fav: function () { S.draft.fav = !S.draft.fav; render(true); },
     tag: function (a) { var l = S.draft.styles, i = l.indexOf(a); S.touched = true; if (i < 0) l.push(a); else l.splice(i, 1); render(true); },
     cut: function () { S.loop = null; if (S.raw) usePhoto(S.raw, !S.draft.cut); render(true); },
     save: function () {
