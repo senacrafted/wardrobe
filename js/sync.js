@@ -147,7 +147,7 @@ var Sync = (function () {
     if (st.ver !== ver) { st.ver = ver; st.head = ''; Object.keys(st.base).forEach(function (k) { if (k.indexOf('item:') === 0 && !dirty[k]) st.base[k] = 'old'; }); }
     run();
     window.addEventListener('online', function () { run(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) run(); });
-    setInterval(function () { if (!document.hidden) run(); }, 60000);
+    setInterval(function () { if (!document.hidden) run(); }, 15 * 60000); // changes made here are sent right away; this only fetches what other devices changed
   }
   function connect(key, cb) {
     var old = st; st = { key: key, base: {}, head: '', at: 0 };

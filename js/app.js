@@ -393,7 +393,7 @@
   var LISTS = { item: 'items', look: 'looks', day: 'days', trip: 'trips' }, drawT = 0;
   function fromSync(k, v) {
     if (k === 'set:main') {
-      if (!v) return; var was = JSON.stringify(S.set.place), f; for (f in v) if (f !== 'id') S.set[f] = v[f]; S.result = null;
+      if (!v) return; var was = JSON.stringify(S.set.place), f; for (f in v) if (f !== 'id' && f !== 'style') S.set[f] = v[f]; S.result = null; // the style picked on another device stays there
       if (JSON.stringify(S.set.place) !== was) S.wx = null; refreshWeather(!S.wx); return redraw();
     }
     var n = LISTS[k.split(':')[0]], id = k.slice(k.indexOf(':') + 1); S[n] = S[n].filter(function (x) { return x.id !== id; }); if (v) S[n].push(n === 'items' ? Engine.upgrade(v) : v);
@@ -886,17 +886,21 @@
   });
 
   // Mounted screens stay open for days, so keep the forecast current.
-  var lastDay = today0(), midnight;
+  var lastDay = today0(), midnight, due = false, away = 0;
   // Moves everything to the new day: at midnight sharp, and first thing when the app is opened again after a night.
   function newDay() {
     var t = today0(), d = new Date(); clearTimeout(midnight); midnight = setTimeout(newDay, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d + 200);
-    if (t === lastDay) return; var old = lastDay; lastDay = t;
+    if (t === lastDay) return; var old = lastDay; lastDay = t; due = true; S.set.style = 'auto'; // a new day: Decide for me again, and the one look for a newer app version
     if (S.tab === 'today' || S.date < t) S.date = t;
     if (S.calDay === old) { S.calDay = t; S.month = t.slice(0, 7); }
     S.result = null; if (!S.ready) return;
     refreshWeather(true); if (!S.draft && !S.trip && S.tab !== 'settings') render(true);
   }
-  function awake() { if (document.hidden) return; newDay(); refreshWeather(); }
+  function awake() {
+    if (document.hidden) { away = away || Date.now(); return; }
+    if (away && Date.now() - away > 30 * 6e4 && S.ready && S.set.style !== 'auto' && !S.draft && !S.trip) { S.set.style = 'auto'; S.result = null; if (S.tab === 'today') render(true); } away = 0; // opened again after a while
+    newDay(); refreshWeather(); if (due && idle()) { due = false; newer(); }
+  }
   newDay(); setInterval(awake, 6e4); document.addEventListener('visibilitychange', awake); window.addEventListener('pageshow', awake); window.addEventListener('focus', awake);
 
   Store.open(function (err) {
@@ -909,7 +913,7 @@
         if (r.k.indexOf('lite:') === 0) lites['item:' + r.k.slice(5)] = r.v; else if (r.k.indexOf('thumb:') === 0) Pics.take(r.k.slice(6), r.v); else if (r.k.indexOf('look:') === 0) S.looks.push(r.v);
         else if (r.k.indexOf('day:') === 0) S.days.push(r.v); else if (r.k.indexOf('trip:') === 0) S.trips.push(r.v); else if (r.k === 'body') S.body = r.v; else if (r.k === 'wx') S.wx = r.v; else if (r.k === 'shown') S.shown = r.v || {}; else if (r.k === 'set') for (var k in r.v) S.set[k] = r.v[k];
       });
-      if (!Engine.style(S.set.style)) S.set.style = Engine.STYLES[0].id;
+      S.set.style = 'auto'; // every opening starts on Decide for me
       // The first screen comes from the light records. The full pieces follow right after.
       quick = keys.every(function (k) { return lites[k]; });
       if (quick) { S.items = keys.map(function (k) { return prep(copy(lites[k])); }); refreshWeather(); render(); }
@@ -930,10 +934,9 @@
     });
   });
   function copies() { if (S.ready) Pics.fill(function () { return S.items; }, function () { return !!S.draft || document.hidden; }, function (id, v) { Store.write([['put', 'thumb:' + id, v]], null, true); }, function (n) { if (n) redraw(); }); }
-  setInterval(copies, 15000);
+  setInterval(copies, 60000);
 
-  // A Home Screen app can stay open for days, so it looks for a newer version itself and switches to it while nobody is using it,
-  // never right when it is opened. The new files are fetched first, so the switch itself is quick.
+  // A Home Screen app can stay open for days, so once a day, after midnight, it looks for a newer version itself and switches to it while nobody is using it. The new files are fetched first, so the switch itself is quick.
   var touched = 0, looked = 0, mine = version(document.documentElement.innerHTML);
   function version(t) { return (/js\/app\.js\?v=([0-9a-f]+)/.exec(t) || [])[1]; }
   function idle() { return S.ready && !S.draft && !S.trip && !S.busy && !S.places && S.tab !== 'room' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) && Date.now() - touched > 2e4; }
@@ -951,13 +954,13 @@
   }
   ['touchstart', 'mousedown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = Date.now(); }, true); });
   // Being opened counts as being used.
-  function opened() { if (!document.hidden) { touched = Date.now(); setTimeout(newer, 21000); } }
+  function opened() { if (!document.hidden) touched = Date.now(); }
   // The page keeps its own size: no pinch zoom, and it is put back to full size whenever the app comes to the front.
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (e) { document.addEventListener(e, function (ev) { ev.preventDefault(); }, { passive: false }); });
   function unzoom() { var m = document.querySelector('meta[name=viewport]'), c; if (!m || document.hidden) return; c = m.getAttribute('content'); m.setAttribute('content', c + ' '); setTimeout(function () { m.setAttribute('content', c); }, 50); }
   document.addEventListener('visibilitychange', unzoom); window.addEventListener('pageshow', unzoom); window.addEventListener('orientationchange', unzoom);
   document.addEventListener('visibilitychange', opened); window.addEventListener('pageshow', opened);
-  opened(); setInterval(newer, 5 * 6e4);
+  opened(); // the look for a newer version happens once a day, after midnight (see newDay), to spare the battery
 
   // Remove the offline copy that earlier versions saved. The wardrobe itself is in IndexedDB and is not touched.
   if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
