@@ -219,4 +219,24 @@ var bags = Samples.map(function (i) { var c = {}, k; for (k in i) c[k] = i[k]; c
 bags.push(pc('bg1', 'clutch', 'black')); bags[bags.length - 1].styles = ['nightout'];
 ['auto', 'casual', 'nightout', 'sporty', 'minimal'].forEach(function (st) { if (st !== 'auto' && !Engine.style(st)) return; [-3, 12, 27].forEach(function (f) { for (var q = 1; q < 9; q++) Engine.suggest(bags, cx(f, { rain: q % 3 === 0 }), st, { seed: q * 17 }).outfits.forEach(function (o) {
   var b = o.items.filter(function (i) { return i.cat === 'bag'; }); ok(b.length === 1, st + ' at ' + f + ' has ' + b.length + ' bags'); if (st === 'nightout') ok(b[0].id === 'bg1' || o.items.some(function (i) { return i.color === 'navy'; }), 'night out with ' + b[0].type + ': ' + o.items.map(function (i) { return i.color + ' ' + i.type; }).join(', ')); }); }); });
+// The whole closet takes turns: looks that were only on screen count, shoes change from day to day and within a day.
+var rt = Track.rest([{ id: 'a', cat: 'shoes' }, { id: 'b', cat: 'top' }, { id: 'c', cat: 'top' }], [], { '2026-12-20': { i: ['c'], n: 0, sets: { x: { n: 0, l: [{ i: ['c'] }, { i: ['a', 'b'] }] } } }, '2026-12-22': { i: [], n: 1, sets: { x: { n: 0, l: [{ i: ['b'] }] }, y: { n: 1, l: [{ i: ['a'] }] } } } }, '2026-12-22');
+ok(rt.a < 0 && rt.a > -4 && rt.b < rt.a && rt.c < -10, 'pieces that were on screen step back, worn or first ones more');
+var turn = [], shoeN = {}, seenT = {}, sameDay = 0, looksT = 0;
+['tee', 'shirt', 'blouse', 'longsleeve', 'fineknit', 'tee', 'polo', 'turtleneck', 'longtee', 'tee'].forEach(function (x, n) { turn.push(pc('tt' + n, x, ['white', 'black', 'cream', 'grey', 'beige'][n % 5])); });
+['jeans', 'trousers', 'chinos', 'widepants', 'jeans', 'baggyjeans'].forEach(function (x, n) { turn.push(pc('tb' + n, x, ['denim', 'black', 'beige', 'grey', 'white', 'denim'][n])); });
+['sneakers', 'loafers', 'ankleboots', 'sneakers', 'hightops', 'chelseaboots', 'maryjanes', 'sneakers'].forEach(function (x, n) { turn.push(pc('ts' + n, x, ['white', 'black', 'black', 'cream', 'white', 'brown', 'black', 'beige'][n])); });
+turn.push(pc('ts8', 'sandals', 'black'));
+turn.forEach(function (i) { i.styles = ['casual']; });
+['auto', 'casual'].forEach(function (st) { shoeN = {}; seenT = {}; looksT = 0;
+  for (var tn = 0, tk = '2026-12-01', rr; tn < 14; tn++, tk = Track.add(tk, 1)) {
+    rr = Engine.suggest(turn, cx(9), st, { seed: Track.seed(tk, 0), bonus: Track.rest(turn, [], seenT, tk) }).outfits;
+    seenT[tk] = { i: rr[0].items.map(function (i) { return i.id; }), n: 0, sets: { x: { n: 0, l: rr.map(function (o) { return { i: o.items.map(function (i) { return i.id; }) }; }) } } };
+    var dayS = {}; rr.forEach(function (o) { looksT++; o.items.forEach(function (i) { if (i.cat === 'shoes') { shoeN[i.id] = (shoeN[i.id] || 0) + 1; if (dayS[i.id]) sameDay++; dayS[i.id] = 1; } }); });
+  }
+  ok(Object.keys(shoeN).length >= 7, st + ': ' + Object.keys(shoeN).length + ' of 8 pairs of shoes had a turn in two weeks');
+  ok(Math.max.apply(null, Object.keys(shoeN).map(function (k) { return shoeN[k]; })) <= looksT / 4, st + ': no pair of shoes is in more than a quarter of the looks');
+  ok(!shoeN.ts8, st + ': sandals stay home at 9 degrees, turn or not');
+});
+ok(sameDay <= 4, 'the looks of one day nearly always get their own shoes, ' + sameDay + ' repeats in 84 looks');
 print('\n' + (runs - fails) + '/' + runs + ' checks passed');

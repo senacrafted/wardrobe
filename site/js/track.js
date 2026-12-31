@@ -44,6 +44,7 @@ var Track = (function () {
   // Clothes rest after a day out, longest for what sits on the skin. Returns how much each piece should be held back on day k.
   // A day counts with what was worn or planned. If nothing was noted, the look that was on screen that day counts.
   var REST = { top: [7, 24], dress: [7, 24], bottom: [4, 13], layer: [3, 5], shoes: [2, 4], coat: [2, 2] };
+  var SEENDAYS = 9, SEEN = { top: 4, dress: 4, bottom: 3, layer: 3, shoes: 3, coat: 1.2, bag: 1.5, extra: 1 };
   function rest(items, days, shown, k) {
     var out = {}, noted = {}, cat = {};
     items.forEach(function (i) { cat[i.id] = i.cat; });
@@ -53,6 +54,15 @@ var Track = (function () {
     }
     days.forEach(function (d) { noted[d.date] = 1; hold(d.items, d.date); });
     Object.keys(shown).forEach(function (d) { if (d < k && !noted[d]) hold(shown[d].i, d); });
+    // The whole closet gets its turn: every piece that was on screen in the last days, in any of the looks, steps back a little
+    // for each time, so the ones that have not been seen come forward. Looks that New ideas replaced today count as well.
+    Object.keys(shown).forEach(function (d) {
+      var gap = Math.round((date(k) - date(d)) / 864e5), sets = shown[d].sets || {}, once = {}, w; if (gap < 0 || gap > SEENDAYS || gap && noted[d]) return;
+      w = 1 - gap / (SEENDAYS + 1);
+      Object.keys(sets).forEach(function (s) { if (!gap && sets[s].n === (shown[d].n || 0)) return; (sets[s].l || []).forEach(function (l) { l.i.forEach(function (id) { once[id] = 1; }); }); });
+      if (gap) (shown[d].i || []).forEach(function (id) { once[id] = 1; });
+      Object.keys(once).forEach(function (id) { if (SEEN[cat[id]]) out[id] = (out[id] || 0) - SEEN[cat[id]] * w; });
+    });
     return out;
   }
   // For day n of a trip: how much each piece is held back or brought along, going by the other days. A top gets one day and only comes

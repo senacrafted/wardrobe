@@ -407,7 +407,7 @@ var Engine = (function () {
 
   function shoeScore(shoe, ctx) {
     var s = 0, open = has(OPEN, shoe.type);
-    if (ctx.feels < 16 && open) s -= 7;
+    if (ctx.feels < 16 && open) s -= ctx.feels < 12 ? 16 : 7;
     if (ctx.feels < 8) s += (shoe.warmth - 3) * (ctx.feels < 3 ? 2 : 1.2);
     if (ctx.feels > 22) s -= shoe.warmth >= 3 ? 14 : (shoe.warmth - 1.5) * 1.3;
     if (ctx.rain || ctx.snow) {
@@ -594,7 +594,7 @@ var Engine = (function () {
     opts = opts || {};
     if (styleId === 'auto') return decide(items, ctx, opts);
     var style = styleById[styleId] || STYLES[0], rand = rng(opts.seed || 1), jitter = opts.jitter == null ? 1.8 : opts.jitter;
-    var now = opts.now || Date.now(), n = opts.count || 3, by = {}, must = null, bases = [], cores = [], full = [], out = [], used = {};
+    var now = opts.now || Date.now(), n = opts.count || 3, by = {}, must = null, bases = [], cores = [], full = [], out = [], used = opts.bags || {};
     CATS.forEach(function (c) { by[c.id] = []; });
     items.forEach(function (raw) {
       if ((opts.rest && opts.rest[raw.id] && raw.id !== opts.mustId) || !by[raw.cat]) return; // worn this week
@@ -669,14 +669,16 @@ var Engine = (function () {
       perBase[k] = (perBase[k] || 0) + 1; return perBase[k] <= 3;
     }).slice(0, 60);
 
+    var dressUp = style.dressy >= 2.5 && by.shoes.some(fits);
     cores.forEach(function (c) {
-      var legs = c.o.dress || c.o.bottom, shoes = by.shoes.filter(function (sh) { return sh === must || !misfit(sh, legs); }), top = null; if (!shoes.length) shoes = [null];
+      var legs = c.o.dress || c.o.bottom, shoes = by.shoes.filter(function (sh) { return sh === must || !misfit(sh, legs); }), opt = []; if (!shoes.length) shoes = [null];
       shoes.forEach(function (sh) {
         var o = { top: c.o.top, bottom: c.o.bottom, dress: c.o.dress, layer: c.o.layer, coat: c.o.coat, shoes: sh };
-        var s = scoreCore(o, ctx, style) + liked(o) + (sh ? shoeScore(sh, ctx) - (misfit(sh, legs) ? 12 : 0) : by.shoes.length ? -12 : 0);
-        if (!top || s > top.score) top = { o: o, score: s };
+        var s = scoreCore(o, ctx, style) + liked(o) + (sh ? shoeScore(sh, ctx) - (misfit(sh, legs) ? 12 : 0) + (opts.bonus && opts.bonus[sh.id] || 0) * 0.5 - (dressUp && !fits(sh) ? 9 : 0) : by.shoes.length ? -12 : 0); // taking turns never puts off-occasion shoes on a dressed-up look
+        opt.push({ o: o, score: s });
       });
-      top.off = pieces(top.o).filter(function (p) { return p.cat !== 'coat' && !fits(p); }).length; top.bad = colorScore(pieces(top.o)).bad; top.odd = misfit(top.o.shoes, legs) || !top.o.shoes && by.shoes.length > 0; full.push(top);
+      // The best few pairs of shoes for these clothes all stay in play, so the looks of one day do not end up in the same pair.
+      opt.sort(byScore).slice(0, 3).forEach(function (top) { top.off = pieces(top.o).filter(function (p) { return p.cat !== 'coat' && !fits(p); }).length; top.bad = colorScore(pieces(top.o)).bad; top.odd = misfit(top.o.shoes, legs) || !top.o.shoes && by.shoes.length > 0; full.push(top); });
     });
 
     if (opts.avoid) full = full.filter(function (f) { return opts.avoid.indexOf(mixKey(pieces(f.o))) < 0; });
@@ -684,13 +686,14 @@ var Engine = (function () {
       full.forEach(function (f) {
         f.adj = f.score - f.bad * 12 - (f.odd ? 12 : 0) - f.off * 2.5;
         pieces(f.o).forEach(function (p) {
-          if (used[p.id] && !(must && p.id === must.id)) f.adj -= used[p.id] * (p.cat === 'shoes' || p.cat === 'coat' ? 0.8 : p.cat === 'dress' ? 6 : 3);
+          if (used[p.id] && !(must && p.id === must.id)) f.adj -= used[p.id] * (p.cat === 'coat' ? 1.2 : p.cat === 'dress' ? 6 : 3);
         });
       });
       full.sort(function (a, b) { return b.adj - a.adj; });
-      var pick = full.shift();
+      var pick = full.shift(), mk = mixKey(pieces(pick.o));
       if ((pick.bad || pick.odd) && out.length) break; // fewer looks are better than one with clashing colors
       pieces(pick.o).forEach(function (p) { used[p.id] = (used[p.id] || 0) + 1; });
+      full = full.filter(function (f) { return mixKey(pieces(f.o)) !== mk; }); // the same clothes with other shoes are not a new look
       tuck(pick.o, tops, ctx); finish(pick.o, by, ctx, must, fits, used); if (pick.o.bag) used[pick.o.bag.id] = (used[pick.o.bag.id] || 0) + 1;
       out.push({ items: pieces(pick.o).map(function (p) { return p.raw; }), score: pick.score, bad: pick.bad || pick.odd, reasons: reasons(pick.o, ctx, style, pick.odd) });
     }
@@ -699,17 +702,21 @@ var Engine = (function () {
 
   // "Decide for me": tries the styles this wardrobe is best at, a different few each time, and keeps the best look of each.
   function decide(items, ctx, opts) {
-    var rand = rng((opts.seed || 1) + 7), n = opts.count || 3, list, looks = [], first, taken = {}, o;
+    var rand = rng((opts.seed || 1) + 7), n = opts.count || 3, list, looks = [], first, taken = {}, o, out = [], used = {}, styles = {}, bags = {}, W = { top: 4, dress: 5, bottom: 3, layer: 2.5, shoes: 3.5, coat: 1.2, bag: 0.8 }, pick;
     list = STYLES.map(function (s) {
       var by = {}, t = 0; items.forEach(function (i) { if (/top|bottom|dress|layer|shoes/.test(i.cat)) (by[i.cat] = by[i.cat] || []).push(styleScore(i, s)); });
       Object.keys(by).forEach(function (c) { by[c].sort(function (a, b) { return b - a; }); t += by[c].slice(0, 3).reduce(function (a, b) { return a + b; }, 0) / Math.min(3, by[c].length); });
       return { id: s.id, n: t + rand() * 5 };
     }).sort(function (a, b) { return b.n - a.n; }).slice(0, 12);
-    list.forEach(function (s, i) { if (i >= n + 2 && looks.length >= n) return; o = {}; for (var k in opts) o[k] = opts[k]; o.count = 1; var r = suggest(items, ctx, s.id, o); first = first || r; r = r.outfits[0]; var k = r && mixKey(r.items); if (r && !taken[k]) { taken[k] = 1; r.style = s.id; looks.push(r); } });
+    list.forEach(function (s, i) { if (i >= n + 2 && looks.length >= n) return; o = {}; for (var k in opts) o[k] = opts[k]; o.count = 2; o.bags = bags; var r = suggest(items, ctx, s.id, o); first = first || r; r.outfits.forEach(function (l) { var k = mixKey(l.items); if (!taken[k]) { taken[k] = 1; l.style = s.id; looks.push(l); } }); });
     if (looks.some(function (l) { return !l.bad; })) looks = looks.filter(function (l) { return !l.bad; });
-    looks.sort(byScore);
-    looks = looks.slice(0, n);
-    return { outfits: looks, missing: first.missing };
+    // The looks of one day share as little as possible: another style, other shoes, other clothes each time.
+    while (out.length < n && looks.length) {
+      looks.forEach(function (l) { l.adj = l.score - (styles[l.style] ? 8 : 0); l.items.forEach(function (p) { if (used[p.id]) l.adj -= used[p.id] * (W[p.cat] || 0); }); });
+      looks.sort(function (a, b) { return b.adj - a.adj; }); pick = looks.shift(); styles[pick.style] = 1;
+      pick.items.forEach(function (p) { used[p.id] = (used[p.id] || 0) + 1; }); out.push(pick);
+    }
+    return { outfits: out, missing: first.missing };
   }
 
   // The part of an outfit that a thumbs-down is about: clothes, not shoes or bag.
